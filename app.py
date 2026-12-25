@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 from io import BytesIO
 from treatment_plans import build_intervention_plan
-from nor_import import parse_nor_paste
+from nor_import import parse_nor_paste_with_report
 
 from math_analytics import (
     validate_data,
@@ -430,9 +430,29 @@ elif source == "نسخ ولصق من نور":
             help="مثال: إذا كانت الدرجة من 20 فاكتب 20، وستحوّلها المنصة تلقائيًا إلى نسبة من 100.")
     if st.button("تحليل الدرجات الملصقة", type="primary", use_container_width=True):
         try:
-            parsed = parse_nor_paste(pasted_table, default_skill=default_skill, max_score=max_score)
+            parsed, import_report = parse_nor_paste_with_report(
+                pasted_table, default_skill=default_skill, max_score=max_score
+            )
             st.session_state["noor_import_data"] = parsed
-            st.success(f"تم التعرف على {parsed['student'].nunique()} طالبًا و{parsed['skill'].nunique()} مهارة/اختبار.")
+            st.session_state["noor_import_report"] = import_report
+            st.success(
+                f"تم التعرف على {parsed['student'].nunique()} طالبًا و"
+                f"{parsed['skill'].nunique()} مهارة/اختبار، بإجمالي {len(parsed)} سجلًا صالحًا."
+            )
+            if import_report["rows_without_student"] or import_report["invalid_scores"] or import_report["blank_scores"]:
+                st.warning(
+                    "تنبيه مراجعة الاستيراد: "
+                    f"{import_report['rows_without_student']} صف بلا اسم طالب، "
+                    f"{import_report['blank_scores']} خانة درجة فارغة، "
+                    f"{import_report['invalid_scores']} قيمة درجة غير رقمية. "
+                    "راجع المعاينة قبل اعتماد التحليل."
+                )
+            with st.expander("تفاصيل فحص البيانات المستوردة"):
+                st.write({
+                    "عدد صفوف المصدر": import_report["source_rows"],
+                    "عدد السجلات الصالحة": import_report["valid_records"],
+                    "الأعمدة التي تم التعرف عليها": import_report["detected_columns"],
+                })
         except ValueError as exc:
             st.session_state.pop("noor_import_data", None)
             st.error(str(exc))
