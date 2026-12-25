@@ -520,38 +520,69 @@ elif source == "نسخ ولصق من نور":
         max_score = st.number_input("الدرجة العظمى في نور", min_value=1.0, max_value=1000.0,
             value=100.0, step=1.0,
             help="مثال: إذا كانت الدرجة من 20 فاكتب 20، وستحوّلها المنصة تلقائيًا إلى نسبة من 100.")
-    if st.button("تحليل الدرجات الملصقة", type="primary", use_container_width=True):
+    if st.button("فحص الدرجات الملصقة", type="primary", use_container_width=True):
         try:
             parsed, import_report = parse_nor_paste_with_report(
                 pasted_table, default_skill=default_skill, max_score=max_score
             )
-            st.session_state["noor_import_data"] = parsed
+            st.session_state["noor_import_candidate"] = parsed
             st.session_state["noor_import_report"] = import_report
-            st.success(
-                f"تم التعرف على {parsed['student'].nunique()} طالبًا و"
-                f"{parsed['skill'].nunique()} مهارة/اختبار، بإجمالي {len(parsed)} سجلًا صالحًا."
-            )
-            if import_report["rows_without_student"] or import_report["invalid_scores"] or import_report["blank_scores"]:
-                st.warning(
-                    "تنبيه مراجعة الاستيراد: "
-                    f"{import_report['rows_without_student']} صف بلا اسم طالب، "
-                    f"{import_report['blank_scores']} خانة درجة فارغة، "
-                    f"{import_report['invalid_scores']} قيمة درجة غير رقمية. "
-                    "راجع المعاينة قبل اعتماد التحليل."
-                )
-            with st.expander("تفاصيل فحص البيانات المستوردة"):
-                st.write({
-                    "عدد صفوف المصدر": import_report["source_rows"],
-                    "عدد السجلات الصالحة": import_report["valid_records"],
-                    "الأعمدة التي تم التعرف عليها": import_report["detected_columns"],
-                })
+            st.session_state["noor_import_approved"] = False
         except ValueError as exc:
-            st.session_state.pop("noor_import_data", None)
+            st.session_state.pop("noor_import_candidate", None)
+            st.session_state.pop("noor_import_report", None)
+            st.session_state.pop("noor_import_approved", None)
             st.error(str(exc))
-    data = st.session_state.get("noor_import_data")
-    if data is not None:
-        st.caption("معاينة البيانات بعد التحويل — راجعها قبل متابعة التحليل.")
-        st.dataframe(data.head(15), use_container_width=True, hide_index=True)
+
+    candidate = st.session_state.get("noor_import_candidate")
+    import_report = st.session_state.get("noor_import_report")
+    if candidate is not None and import_report is not None:
+        st.markdown("#### نتيجة فحص الاستيراد")
+        audit_cols = st.columns(4)
+        audit_cols[0].metric("صفوف المصدر", import_report["source_rows"])
+        audit_cols[1].metric("الطلاب المتعرف عليهم", import_report["students_with_names"])
+        audit_cols[2].metric("السجلات الصالحة", import_report["valid_records"])
+        audit_cols[3].metric("السجلات المستبعدة", import_report["skipped_records"])
+
+        st.caption("الأعمدة التي تعرفت عليها المنصة: " + "، ".join(import_report["detected_columns"]))
+        if import_report["has_warnings"]:
+            st.warning(
+                "توجد بيانات لم تدخل في التحليل. "
+                f"خانات فارغة: {import_report['blank_scores']}، "
+                f"درجات غير رقمية: {import_report['invalid_scores']}، "
+                f"أسماء طلاب ناقصة: {import_report['rows_without_student']}، "
+                f"مهارات ناقصة: {import_report['rows_without_skill']}. "
+                "راجع المعاينة قبل الاعتماد."
+            )
+        else:
+            st.success("الفحص الأولي مكتمل: جميع السجلات المستوردة اجتازت التحقق.")
+
+        with st.expander("تفاصيل فحص البيانات والأعمدة المستبعدة"):
+            st.write({
+                "الأعمدة المكتشفة": import_report["detected_columns"],
+                "الأعمدة المستبعدة من التحليل": import_report["excluded_columns"],
+                "عدد السجلات المستبعدة": import_report["skipped_records"],
+            })
+
+        st.caption("معاينة البيانات بعد توحيدها إلى: الطالب، المهارة، الدرجة من 100.")
+        st.dataframe(candidate.head(30), use_container_width=True, hide_index=True)
+
+        approve_col, clear_col = st.columns(2)
+        with approve_col:
+            if st.button("اعتماد البيانات وبدء التحليل", type="primary", use_container_width=True):
+                st.session_state["noor_import_approved"] = True
+        with clear_col:
+            if st.button("إلغاء البيانات المستوردة", use_container_width=True):
+                for key in ("noor_import_candidate", "noor_import_report", "noor_import_approved"):
+                    st.session_state.pop(key, None)
+
+        if st.session_state.get("noor_import_approved", False):
+            data = candidate
+            st.success("تم اعتماد البيانات. يجري عرض التحليل أدناه.")
+        else:
+            data = None
+            st.info("لن يبدأ التحليل حتى تعتمد البيانات بعد مراجعة المعاينة.")
+
 else:
     uploaded_file = st.file_uploader(
         "٣. ارفع ملف نتائج الاختبار",
