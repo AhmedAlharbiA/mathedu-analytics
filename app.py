@@ -474,6 +474,65 @@ def arabic_skill_advice(skill, score, threshold=60, student=None):
     return plan
 
 
+
+def render_section_intro(kicker, title, description):
+    st.markdown(
+        f"""
+        <div style="direction:rtl;text-align:right;margin:22px 0 12px">
+          <div style="color:#2F7C78;font-size:.82rem;font-weight:800;letter-spacing:.04em">{kicker}</div>
+          <div style="color:#23415F;font-size:1.55rem;font-weight:850;margin:3px 0 5px">{title}</div>
+          <div style="color:#64748B;font-size:.98rem;line-height:1.8">{description}</div>
+        </div>
+        """, unsafe_allow_html=True
+    )
+
+
+def render_plan_card(plan, index, individual=False):
+    with st.container(border=True):
+        top = st.columns([1, 4, 2])
+        top[0].markdown(
+            f'<div style="background:#EEF4F6;color:#2F7C78;border-radius:10px;padding:9px;text-align:center;font-weight:800">خطة {index:02d}</div>',
+            unsafe_allow_html=True,
+        )
+        title = f'{plan.get("المهارة المستهدفة", plan.get("المهارة", "المهارة"))}'
+        if individual:
+            title = f'{plan.get("رمز الطالب", "طالب")} · {title}'
+        top[1].markdown(f"**{title}**")
+        top[2].metric("الدرجة الحالية", f'{float(plan.get("الدرجة الحالية", plan.get("متوسط الدرجة", 0))):.1f}%')
+        st.markdown(
+            f'<div style="background:#F5F8FA;border-right:4px solid #C5A46D;padding:12px 15px;border-radius:9px;direction:rtl;text-align:right;margin:8px 0 12px"><b style="color:#23415F">الهدف العلاجي</b><div style="color:#34465A;line-height:1.8;margin-top:4px">{plan.get("الهدف العلاجي","—")}</div></div>',
+            unsafe_allow_html=True,
+        )
+        a, b = st.columns(2)
+        with a:
+            st.markdown("**الإجراء التعليمي**")
+            st.write(plan.get("الإجراء التعليمي", "—"))
+            st.markdown("**النشاط التطبيقي**")
+            st.write(plan.get("النشاط المقترح", "—"))
+            st.markdown("**الأدوات والموارد**")
+            st.write(plan.get("الأدوات والموارد", "—"))
+        with b:
+            st.markdown("**آلية التنفيذ**")
+            st.write(f'**{plan.get("مستوى التدخل","—")}** · {plan.get("التجميع المناسب","—")}')
+            st.write(f'المدة: {plan.get("المدة","—")} | الوتيرة: {plan.get("وتيرة التنفيذ","—")}')
+            st.markdown("**قياس التقدم**")
+            st.write(plan.get("أداة قياس التقدم", "—"))
+            st.markdown("**معيار النجاح**")
+            st.write(plan.get("معيار النجاح", "—"))
+        with st.expander("إرشادات المتابعة وملاحظات المعلم"):
+            st.write(plan.get("متابعة منزلية اختيارية", "—"))
+            st.caption(plan.get("ملاحظة للمعلم", "خطة مقترحة قابلة للتعديل وفق أداء المتعلم."))
+
+
+def render_professional_table(frame, score_columns=(), height=420):
+    if frame is None or frame.empty:
+        st.info("لا توجد بيانات لعرضها.")
+        return
+    styled = frame.style.format({col: "{:.1f}%" for col in score_columns if col in frame.columns})
+    st.dataframe(styled, use_container_width=True, hide_index=True, height=height)
+
+
+
 st.title("منصة تحليل نتائج الرياضيات")
 st.markdown(
     """
@@ -674,33 +733,33 @@ if data is not None:
         individual_df = pd.DataFrame()
         comparison_display = None
 
-        st.subheader("أولًا: ما المهارات التي تحتاج إلى دعم؟")
         weak_skills = skills[skills["average_score"] < threshold].copy()
+        render_section_intro("01 · INTERVENTION", "الخطة العلاجية للمهارات",
+            "خطة صفية منظمة تبدأ بأولوية المهارة، ثم الهدف والإجراء والنشاط وأداة قياس التقدم.")
         if weak_skills.empty:
-            st.success("جميع المهارات وصلت إلى حد الإتقان المحدد.")
+            st.success("جميع المهارات حققت حد الإتقان المحدد؛ يمكن الانتقال إلى أنشطة الإثراء.")
         else:
-            st.warning(f"توجد {len(weak_skills)} مهارة تحتاج إلى تدخل علاجي.")
-            weak_display = localize_report_frame(weak_skills)
-            st.dataframe(weak_display, use_container_width=True, hide_index=True)
-
-            st.subheader("خطة مقترحة لدعم كل مهارة")
             plans = []
             for _, row in weak_skills.iterrows():
                 plan = {"المهارة": translate_skill_name(row["skill"]), "متوسط الدرجة": row["average_score"]}
                 plan.update(arabic_skill_advice(row["skill"], row["average_score"], threshold=threshold))
                 plans.append(plan)
             treatment = pd.DataFrame(plans)
-            st.caption("مقترحات أولية تُراجع وتُعدّل وفق تحليل أخطاء الطلاب واحتياجاتهم الفعلية.")
-            st.dataframe(treatment, use_container_width=True, hide_index=True)
+            k1, k2, k3 = st.columns(3)
+            k1.metric("مهارات تحتاج دعمًا", len(weak_skills))
+            k2.metric("أقل متوسط", f'{weak_skills["average_score"].min():.1f}%')
+            k3.metric("حد الإتقان", f"{threshold}%")
+            st.caption("الأولوية مرتبة من المهارة الأقل أداءً إلى الأعلى. المقترحات قابلة للتعديل بعد مراجعة أعمال الطلاب.")
+            for i, plan in enumerate(plans, 1):
+                render_plan_card(plan, i)
             st.download_button(
-                "تحميل الخطة العلاجية للمهارات",
+                "تنزيل الخطة العلاجية للمهارات · Excel",
                 data=treatment.to_csv(index=False).encode("utf-8-sig"),
                 file_name="الخطة_العلاجية_للمهارات.csv",
                 mime="text/csv",
                 use_container_width=True,
             )
 
-        st.subheader("ثانيًا: من الطلاب الذين يحتاجون إلى متابعة فردية؟")
         individual_plans = []
         for _, row in data.iterrows():
             if row["score"] < threshold:
@@ -710,36 +769,86 @@ if data is not None:
                 plan["الدرجة القبلية"] = row["score"]
                 individual_plans.append(plan)
 
+        render_section_intro("02 · INDIVIDUAL SUPPORT", "الخطة العلاجية الفردية",
+            "متابعة مخصصة لكل طالب في المهارة التي لم يبلغ فيها حد الإتقان، مع هدف قابل للقياس وخطوات تنفيذ واضحة.")
         if individual_plans:
             individual_df = pd.DataFrame(individual_plans)
-            st.caption("تظهر هنا المهارات التي لم يبلغ فيها الطالب حد الإتقان، مع مقترح تدخل خاص بها.")
-            st.dataframe(individual_df, use_container_width=True, hide_index=True)
+            students_needing_support = len({p["رمز الطالب"] for p in individual_plans})
+            q1, q2, q3 = st.columns(3)
+            q1.metric("طلاب يحتاجون متابعة", students_needing_support)
+            q2.metric("حالات تحتاج تدخلًا", len(individual_plans))
+            q3.metric("حد الإتقان", f"{threshold}%")
+            for i, plan in enumerate(individual_plans, 1):
+                render_plan_card(plan, i, individual=True)
             st.download_button(
-                "تحميل الخطط العلاجية الفردية",
+                "تنزيل الخطط العلاجية الفردية",
                 data=individual_df.to_csv(index=False).encode("utf-8-sig"),
                 file_name="الخطط_العلاجية_الفردية.csv",
                 mime="text/csv",
                 use_container_width=True,
             )
         else:
+            individual_df = pd.DataFrame()
             st.success("لا توجد حالات فردية دون حد الإتقان في البيانات الحالية.")
 
-        st.subheader("ملخص أداء جميع الطلاب")
         student_display = students.rename(columns={
             "student": "رمز الطالب", "average_score": "متوسط الدرجات",
             "skills_count": "عدد المهارات", "proficiency_rate": "نسبة الإتقان",
         })
-        st.dataframe(student_display, use_container_width=True, hide_index=True)
-
         skills_display = localize_report_frame(skills)
-        d1, d2 = st.columns(2)
-        d1.download_button(
-            "تحميل تقرير المهارات",
+
+        render_section_intro("03 · SKILL PERFORMANCE", "تقرير المهارات",
+            "قراءة سريعة لمستوى إتقان كل مهارة وترتيب الأولويات بناءً على متوسط الأداء ونسبة الإتقان.")
+        s1, s2, s3 = st.columns(3)
+        s1.metric("إجمالي المهارات", len(skills_display))
+        s2.metric("مهارات متقنة", int((skills["average_score"] >= threshold).sum()))
+        s3.metric("مهارات تحتاج دعمًا", int((skills["average_score"] < threshold).sum()))
+        skill_chart = px.bar(
+            skills_display.sort_values("متوسط الدرجة", ascending=True),
+            x="متوسط الدرجة", y="المهارة", orientation="h",
+            range_x=[0, 100], text="متوسط الدرجة",
+            color="متوسط الدرجة", color_continuous_scale=["#C86B63", "#D8B56D", "#2F7C78"],
+        )
+        skill_chart.update_traces(texttemplate="%{text:.1f}%", textposition="outside", cliponaxis=False)
+        skill_chart.update_layout(
+            template="plotly_white", paper_bgcolor="#FFFFFF", plot_bgcolor="#FFFFFF",
+            font={"color":"#34465A","family":"Arial, sans-serif","size":13},
+            xaxis={"title":"متوسط الدرجة (%)","range":[0,112],"gridcolor":"#E8EDF2"},
+            yaxis={"title":"","categoryorder":"total ascending"},
+            coloraxis_showscale=False, margin={"l":12,"r":35,"t":18,"b":25},
+        )
+        st.plotly_chart(skill_chart, use_container_width=True)
+        render_professional_table(skills_display, score_columns=("متوسط الدرجة","نسبة الإتقان"))
+        st.download_button(
+            "تنزيل تقرير المهارات CSV",
             data=skills_display.to_csv(index=False).encode("utf-8-sig"),
             file_name="تقرير_المهارات.csv", mime="text/csv", use_container_width=True,
         )
-        d2.download_button(
-            "تحميل تقرير الطلاب",
+
+        render_section_intro("04 · STUDENT PERFORMANCE", "تقرير الطالب",
+            "ملخص أداء الطلاب لمساعدة المعلم على تحديد من يحتاج إلى متابعة، ومن أتقن المهارات، ومن يستحق الإثراء.")
+        st1, st2, st3 = st.columns(3)
+        st1.metric("عدد الطلاب", len(student_display))
+        st2.metric("طلاب دون حد الإتقان", int((students["average_score"] < threshold).sum()))
+        st3.metric("متوسط أداء الفصل", f'{students["average_score"].mean():.1f}%')
+        student_chart = px.bar(
+            student_display.sort_values("متوسط الدرجات", ascending=True),
+            x="متوسط الدرجات", y="رمز الطالب", orientation="h",
+            range_x=[0,100], text="متوسط الدرجات",
+            color="متوسط الدرجات", color_continuous_scale=["#C86B63","#D8B56D","#2F7C78"],
+        )
+        student_chart.update_traces(texttemplate="%{text:.1f}%", textposition="outside", cliponaxis=False)
+        student_chart.update_layout(
+            template="plotly_white", paper_bgcolor="#FFFFFF", plot_bgcolor="#FFFFFF",
+            font={"color":"#34465A","family":"Arial, sans-serif","size":12},
+            xaxis={"title":"متوسط الدرجات (%)","range":[0,112],"gridcolor":"#E8EDF2"},
+            yaxis={"title":"","categoryorder":"total ascending"},
+            coloraxis_showscale=False, margin={"l":12,"r":35,"t":18,"b":25},
+        )
+        st.plotly_chart(student_chart, use_container_width=True)
+        render_professional_table(student_display, score_columns=("متوسط الدرجات","نسبة الإتقان"))
+        st.download_button(
+            "تنزيل تقرير الطلاب CSV",
             data=student_display.to_csv(index=False).encode("utf-8-sig"),
             file_name="تقرير_الطلاب.csv", mime="text/csv", use_container_width=True,
         )
