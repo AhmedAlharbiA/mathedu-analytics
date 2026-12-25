@@ -22,6 +22,17 @@ def test_validate_data():
     assert len(result) == 4
 
 
+def test_validate_data_accepts_arabic_headers():
+    data = pd.DataFrame({
+        "الطالب": ["أ", "ب"],
+        "المهارة": ["الجمع", "الطرح"],
+        "الدرجة": [80, 65],
+    })
+    result = validate_data(data)
+    assert list(result.columns) == ["student", "skill", "score"]
+    assert len(result) == 2
+
+
 def test_validate_data_rejects_out_of_range_scores():
     data = sample_data()
     data.loc[0, "score"] = 120
