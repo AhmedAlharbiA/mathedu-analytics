@@ -17,11 +17,30 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-html, body, [class*="css"] {
+/* Keep Streamlit's layout direction intact; apply RTL only to Arabic text. */
+html, body, [data-testid="stAppViewContainer"] {
+    font-family: "Noto Sans Arabic", "Noto Naskh Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+}
+[data-testid="stMarkdownContainer"],
+[data-testid="stTitle"],
+[data-testid="stHeader"],
+[data-testid="stSubheader"],
+[data-testid="stCaptionContainer"],
+[data-testid="stWidgetLabel"],
+[data-testid="stAlert"],
+[data-testid="stExpander"] summary,
+[data-testid="stMetricLabel"],
+[data-testid="stMetricValue"] {
     direction: rtl;
     text-align: right;
+    unicode-bidi: plaintext;
 }
-[data-testid="stMetricValue"] { direction: rtl; }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] {
+    direction: rtl;
+    text-align: right;
+    unicode-bidi: plaintext;
+}
 </style>
 """, unsafe_allow_html=True)
 
