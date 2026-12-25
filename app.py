@@ -19,12 +19,25 @@ st.markdown("""
     --navy: #081D3A;
     --gold: #B99A62;
     --ink: #1F2937;
-    --muted: #64748B;
+    --muted: #344054;
     --line: #E2E8F0;
 }
 html, body, [data-testid="stAppViewContainer"] {
     font-family: "Noto Sans Arabic", "Noto Naskh Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
-    color: var(--ink);
+    color: #111827 !important;
+}
+[data-testid="stAppViewContainer"] p,
+[data-testid="stAppViewContainer"] li,
+[data-testid="stAppViewContainer"] label,
+[data-testid="stAppViewContainer"] [data-testid="stMarkdownContainer"],
+[data-testid="stAppViewContainer"] [data-testid="stWidgetLabel"] {
+    color: #172033 !important;
+}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
+    color: #344054 !important;
+}
+[data-testid="stDataFrame"] {
+    color: #111827 !important;
 }
 [data-testid="stMarkdownContainer"], [data-testid="stTitle"],
 [data-testid="stHeader"], [data-testid="stSubheader"],
@@ -177,10 +190,12 @@ def build_pdf_report(summary, skills, students, treatment, individual, compariso
     from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
     font_name = load_arabic_pdf_font()
     output = BytesIO()
+    page_width, page_height = landscape(A4)
+    content_width = page_width - (32 * mm)
     doc = SimpleDocTemplate(
         output, pagesize=landscape(A4), rightMargin=16*mm, leftMargin=16*mm,
         topMargin=15*mm, bottomMargin=15*mm, title="تقرير تحليل نتائج الرياضيات",
-        author=teacher_name or "MathEdu Analytics",
+        author=teacher_name or "منصة تحليل نتائج الرياضيات",
     )
     base = getSampleStyleSheet()
     styles = {
@@ -189,23 +204,25 @@ def build_pdf_report(summary, skills, students, treatment, individual, compariso
                                 textColor=colors.HexColor("#081D3A"), spaceAfter=8),
         "subtitle": ParagraphStyle("ArabicSubtitle", parent=base["Normal"], fontName=font_name,
                                    fontSize=12, leading=19, alignment=TA_CENTER,
-                                   textColor=colors.HexColor("#6B7280"), spaceAfter=12),
+                                   textColor=colors.HexColor("#263445"), spaceAfter=12),
         "heading": ParagraphStyle("ArabicHeading", parent=base["Heading2"], fontName=font_name,
                                   fontSize=16, leading=23, alignment=TA_RIGHT,
                                   textColor=colors.HexColor("#081D3A"), spaceBefore=12, spaceAfter=7),
         "body": ParagraphStyle("ArabicBody", parent=base["Normal"], fontName=font_name,
                                fontSize=12, leading=19, alignment=TA_RIGHT),
         "table_header": ParagraphStyle("ArabicTableHeader", parent=base["Normal"], fontName=font_name,
-                                       fontSize=10, leading=14, alignment=TA_RIGHT,
+                                       fontSize=10.5, leading=16, alignment=TA_RIGHT,
                                        textColor=colors.white),
         "table_cell": ParagraphStyle("ArabicTableCell", parent=base["Normal"], fontName=font_name,
-                                     fontSize=9.5, leading=14, alignment=TA_RIGHT),
+                                     fontSize=10.5, leading=16, alignment=TA_RIGHT,
+                                     textColor=colors.HexColor("#111827")),
         "small": ParagraphStyle("ArabicSmall", parent=base["Normal"], fontName=font_name,
-                                fontSize=10, leading=15, alignment=TA_RIGHT),
+                                fontSize=10.5, leading=16, alignment=TA_RIGHT,
+                                textColor=colors.HexColor("#263445")),
     }
     story = [
         Paragraph(_pdf_rtl("تقرير تحليل نتائج الرياضيات"), styles["title"]),
-        Paragraph(_pdf_rtl("MathEdu Analytics | تقرير تعليمي وتحليلي"), styles["subtitle"]),
+        Paragraph(_pdf_rtl("تقرير تعليمي وتحليلي"), styles["subtitle"]),
     ]
     metadata = [
         [_pdf_rtl("المدرسة"), _pdf_rtl(school_name or "—"),
@@ -264,6 +281,58 @@ def build_pdf_report(summary, skills, students, treatment, individual, compariso
     output.seek(0)
     return output.getvalue()
 
+
+
+def translate_skill_name(value):
+    """Translate common English mathematics skill labels for teacher-facing reports."""
+    raw = str(value).strip()
+    key = raw.casefold().replace("_", " ").replace("-", " ")
+    translations = {
+        "addition": "الجمع", "add": "الجمع", "adding": "الجمع",
+        "subtraction": "الطرح", "subtract": "الطرح",
+        "multiplication": "الضرب", "multiply": "الضرب",
+        "division": "القسمة", "divide": "القسمة",
+        "fractions": "الكسور", "fraction": "الكسور",
+        "decimals": "الأعداد العشرية", "decimal": "الأعداد العشرية",
+        "measurement": "القياس", "geometry": "الهندسة", "shapes": "الأشكال الهندسية",
+        "place value": "القيمة المنزلية", "number sense": "الحس العددي",
+        "word problems": "المسائل اللفظية", "problem solving": "حل المسائل",
+        "patterns": "الأنماط", "algebra": "الجبر", "data": "البيانات",
+        "statistics": "الإحصاء", "probability": "الاحتمال",
+        "time": "الوقت", "money": "النقود", "area": "المساحة",
+        "perimeter": "المحيط", "volume": "الحجم", "angles": "الزوايا",
+        "rounding": "التقريب", "comparison": "المقارنة", "ordering": "ترتيب الأعداد",
+    }
+    return translations.get(key, raw)
+
+
+def localize_report_frame(frame):
+    """Return a teacher-facing Arabic copy without changing calculation data."""
+    if frame is None or frame.empty:
+        return frame.copy() if frame is not None else pd.DataFrame()
+    result = frame.copy()
+    column_names = {
+        "student": "رمز الطالب", "skill": "المهارة", "score": "الدرجة",
+        "average_score": "متوسط الدرجة", "proficiency_rate": "نسبة الإتقان",
+        "students_count": "عدد الطلاب", "skills_count": "عدد المهارات",
+        "status": "الحالة", "before_score": "الدرجة القبلية",
+        "after_score": "الدرجة البعدية", "improvement": "مقدار التحسن",
+    }
+    result = result.rename(columns={col: column_names.get(col, col) for col in result.columns})
+    for column in ("المهارة", "المهارة المستهدفة"):
+        if column in result.columns:
+            result[column] = result[column].map(translate_skill_name)
+    status_translations = {
+        "mastered": "متقنة", "proficient": "متقنة",
+        "needs improvement": "تحتاج إلى تحسين", "needs support": "تحتاج إلى دعم",
+        "improved": "تحسن", "no change": "دون تغير", "declined": "تراجع",
+    }
+    for column in ("الحالة", "نتيجة المتابعة"):
+        if column in result.columns:
+            result[column] = result[column].map(
+                lambda value: status_translations.get(str(value).strip().casefold(), value)
+            )
+    return result
 
 def read_assessment(uploaded_file):
     if uploaded_file.name.lower().endswith(".xlsx"):
@@ -379,8 +448,10 @@ if data is not None:
         left, right = st.columns(2)
         with left:
             st.subheader("متوسط الأداء حسب المهارة")
+            chart_data = skills.copy()
+            chart_data["skill"] = chart_data["skill"].map(translate_skill_name)
             chart = px.bar(
-                skills, x="average_score", y="skill", orientation="h",
+                chart_data, x="average_score", y="skill", orientation="h",
                 color="average_score", range_x=[0, 100],
                 labels={"skill": "المهارة", "average_score": "متوسط الدرجة"},
             )
@@ -393,7 +464,7 @@ if data is not None:
         with right:
             st.subheader("نسبة الإتقان حسب المهارة")
             proficiency_chart = px.bar(
-                skills, x="proficiency_rate", y="skill", orientation="h",
+                chart_data, x="proficiency_rate", y="skill", orientation="h",
                 range_x=[0, 100],
                 labels={"skill": "المهارة", "proficiency_rate": "نسبة الإتقان"},
             )
@@ -410,17 +481,13 @@ if data is not None:
             st.success("جميع المهارات وصلت إلى حد الإتقان المحدد.")
         else:
             st.warning(f"توجد {len(weak_skills)} مهارة تحتاج إلى تدخل علاجي.")
-            weak_display = weak_skills.rename(columns={
-                "skill": "المهارة", "average_score": "متوسط الدرجة",
-                "proficiency_rate": "نسبة الإتقان", "students_count": "عدد الطلاب",
-                "status": "الحالة",
-            })
+            weak_display = localize_report_frame(weak_skills)
             st.dataframe(weak_display, use_container_width=True, hide_index=True)
 
             st.subheader("خطة مقترحة لدعم كل مهارة")
             plans = []
             for _, row in weak_skills.iterrows():
-                plan = {"المهارة": row["skill"], "متوسط الدرجة": row["average_score"]}
+                plan = {"المهارة": translate_skill_name(row["skill"]), "متوسط الدرجة": row["average_score"]}
                 plan.update(arabic_skill_advice(row["skill"], row["average_score"]))
                 plans.append(plan)
             treatment = pd.DataFrame(plans)
@@ -440,7 +507,7 @@ if data is not None:
             if row["score"] < threshold:
                 plan = {
                     "رمز الطالب": row["student"],
-                    "المهارة المستهدفة": row["skill"],
+                    "المهارة المستهدفة": translate_skill_name(row["skill"]),
                     "الدرجة القبلية": row["score"],
                 }
                 plan.update(arabic_skill_advice(row["skill"], row["score"]))
@@ -467,11 +534,7 @@ if data is not None:
         })
         st.dataframe(student_display, use_container_width=True, hide_index=True)
 
-        skills_display = skills.rename(columns={
-            "skill": "المهارة", "average_score": "متوسط الدرجة",
-            "proficiency_rate": "نسبة الإتقان", "students_count": "عدد الطلاب",
-            "status": "الحالة",
-        })
+        skills_display = localize_report_frame(skills)
         d1, d2 = st.columns(2)
         d1.download_button(
             "تحميل تقرير المهارات",
@@ -512,11 +575,7 @@ if data is not None:
                 m4.metric("عدد المهارات المتحسنة", improved)
 
                 st.write(f"تحسن: {improved} | دون تغير: {unchanged} | تراجع: {declined}")
-                comparison_display = comparison.rename(columns={
-                    "student": "رمز الطالب", "skill": "المهارة",
-                    "before_score": "الدرجة القبلية", "after_score": "الدرجة البعدية",
-                    "improvement": "مقدار التحسن", "status": "نتيجة المتابعة",
-                })
+                comparison_display = localize_report_frame(comparison)
                 st.dataframe(comparison_display, use_container_width=True, hide_index=True)
                 st.download_button(
                     "تحميل تقرير قياس الأثر",
@@ -552,8 +611,8 @@ if data is not None:
                 mime="application/pdf",
                 use_container_width=True,
             )
-        except Exception as pdf_error:
-            st.warning("تعذر إنشاء PDF حاليًا. يمكنك تحميل تقرير Excel، وتأكد من اتصال الخادم بمصدر الخط العربي.")
+        except Exception:
+            st.error("تعذر إنشاء ملف PDF. أعد المحاولة بعد تحديث الصفحة، ويمكنك تحميل تقرير Excel مؤقتًا.")
         st.download_button(
             "تحميل التقرير التفصيلي (Excel)",
             data=report_bytes,
