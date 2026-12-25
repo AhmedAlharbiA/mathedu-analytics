@@ -28,3 +28,8 @@ def test_reject_duplicate_student_skill():
     raw = "الطالب\tالمهارة\tالدرجة\nطالب ١\tالجمع\t7\nطالب ١\tالجمع\t8"
     with pytest.raises(ValueError, match="تكرار"):
         parse_nor_paste(raw, max_score=10)
+
+def test_parse_arabic_indic_digits():
+    raw = "اسم الطالب\tالدرجة\nطالب ١\t١٨\nطالب ٢\t١٢"
+    result = parse_nor_paste(raw, max_score=20)
+    assert result["score"].tolist() == [90.0, 60.0]
