@@ -26,16 +26,16 @@ TOTAL_ALIASES = {
 
 
 def _key(value):
-    value = unicodedata.normalize("NFKC", str(value)).replace("\\ufeff", "").strip().lower()
+    value = unicodedata.normalize("NFKC", str(value)).replace("\ufeff", "").strip().lower()
     value = re.sub(r"[ـًٌٍَُِّْ]", "", value)
     value = re.sub(r"[：:]+", " ", value)
-    return re.sub(r"\\s+", " ", value).strip()
+    return re.sub(r"\s+", " ", value).strip()
 
 
 def _read_clipboard_table(raw_text):
-    cleaned = raw_text.replace("\\ufeff", "").strip()
+    cleaned = raw_text.replace("\ufeff", "").strip()
     # Noor and Excel normally copy as TSV. Also accept CSV/semicolon clipboard data.
-    for separator in ("\\t", ";", ","):
+    for separator in ("\t", ";", ","):
         try:
             frame = pd.read_csv(
                 StringIO(cleaned), sep=separator, dtype="string",
@@ -55,7 +55,7 @@ def _number(series):
     text = text.str.replace("٪", "%", regex=False)
     # Normalize common Arabic/European decimal separators without misreading thousands.
     text = text.str.replace("٫", ".", regex=False).str.replace("٬", "", regex=False)
-    text = text.str.replace(r"(?<=\\d),(?=\\d{3}(?:\\D|$))", "", regex=True)
+    text = text.str.replace(r"(?<=\d),(?=\d{3}(?:\D|$))", "", regex=True)
     text = text.str.replace(",", ".", regex=False)
     percent = text.str.contains("%", regex=False, na=False)
     numeric = pd.to_numeric(text.str.replace("%", "", regex=False).str.replace(" ", "", regex=False), errors="coerce")
@@ -82,7 +82,7 @@ def parse_nor_paste_with_report(raw_text, default_skill="الاختبار الع
     frame = _read_clipboard_table(raw_text)
     if frame.empty or frame.shape[1] < 2:
         raise ValueError("لم أتعرف على جدول. انسخ عمود أسماء الطلاب مع عمود درجة واحد على الأقل.")
-    frame.columns = [str(c).replace("\\ufeff", "").strip() for c in frame.columns]
+    frame.columns = [str(c).replace("\ufeff", "").strip() for c in frame.columns]
     normalized = {_key(c): c for c in frame.columns}
 
     student_col = next((normalized[a] for a in STUDENT_ALIASES if a in normalized), None)
@@ -176,7 +176,7 @@ def parse_nor_paste_with_report(raw_text, default_skill="الاختبار الع
         "rows_without_skill": missing_skills,
         "invalid_scores": invalid_scores,
         "blank_scores": blank_scores,
-        "skipped_records": int(source_rows - len(valid)) if skill_col is not None else int((~valid_mask).sum()),
+        "skipped_records": int((~valid_mask).sum()),
         "detected_columns": [str(c) for c in detected_columns],
         "excluded_columns": excluded_columns,
         "has_warnings": bool(missing_students or missing_skills or invalid_scores or blank_scores),
