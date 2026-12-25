@@ -14,7 +14,10 @@ def _key(value):
     return re.sub(r"\s+", " ", value)
 
 def _number(series):
-    text = series.astype("string").str.strip().str.replace("%", "", regex=False).str.replace(",", ".", regex=False)
+    text = series.astype("string").str.strip()
+    digit_map = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+    text = text.str.translate(digit_map).str.replace("٪", "", regex=False)
+    text = text.str.replace("%", "", regex=False).str.replace(",", ".", regex=False)
     return pd.to_numeric(text, errors="coerce")
 
 def parse_nor_paste(raw_text, default_skill="الاختبار العام", max_score=100):
