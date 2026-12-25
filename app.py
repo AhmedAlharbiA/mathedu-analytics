@@ -161,6 +161,61 @@ hr { border-color:#D6DEE8 !important; }
   color:#64748B !important;
   opacity:1 !important;
 }
+
+/* Force light surfaces + dark readable text inside every dashboard card */
+[data-testid="stVerticalBlockBorderWrapper"],
+[data-testid="stVerticalBlockBorderWrapper"] > div,
+[data-testid="stExpander"],
+[data-testid="stExpander"] details,
+[data-testid="stMetric"],
+[data-testid="stAlert"],
+[data-testid="stNotification"],
+[data-testid="stForm"],
+[data-testid="stPopover"] {
+  background-color:#FFFFFF !important;
+  color:#172B45 !important;
+  border-color:#B8C6D6 !important;
+}
+[data-testid="stVerticalBlockBorderWrapper"] *,
+[data-testid="stExpander"] *,
+[data-testid="stMetric"] *,
+[data-testid="stAlert"] *,
+[data-testid="stNotification"] *,
+[data-testid="stForm"] *,
+[data-testid="stPopover"] * {
+  color:#172B45 !important;
+  opacity:1 !important;
+  -webkit-text-fill-color:#172B45 !important;
+}
+[data-testid="stVerticalBlockBorderWrapper"] h1,
+[data-testid="stVerticalBlockBorderWrapper"] h2,
+[data-testid="stVerticalBlockBorderWrapper"] h3,
+[data-testid="stExpander"] summary,
+[data-testid="stMetricValue"],
+[data-testid="stMetricValue"] * {
+  color:#081D3A !important;
+  -webkit-text-fill-color:#081D3A !important;
+  font-weight:850 !important;
+}
+[data-testid="stVerticalBlockBorderWrapper"] p,
+[data-testid="stVerticalBlockBorderWrapper"] li,
+[data-testid="stExpander"] p,
+[data-testid="stAlert"] p,
+[data-testid="stNotification"] p {
+  color:#26384D !important;
+  -webkit-text-fill-color:#26384D !important;
+  line-height:1.9 !important;
+}
+[data-testid="stVerticalBlockBorderWrapper"] a,
+[data-testid="stExpander"] a {
+  color:#075985 !important;
+  -webkit-text-fill-color:#075985 !important;
+}
+[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stCaptionContainer"],
+[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stCaptionContainer"] * {
+  color:#475569 !important;
+  -webkit-text-fill-color:#475569 !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
