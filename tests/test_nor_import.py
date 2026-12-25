@@ -91,14 +91,14 @@ def test_blank_student_is_reported_and_skipped():
 
 
 def test_single_percentage_column_uses_default_skill():
-    raw = "اسم الطالب\\tالنسبة المئوية\\nطالب أ\\t85%\\nطالب ب\\t60%"
+    raw = "اسم الطالب\tالنسبة المئوية\nطالب أ\t85%\nطالب ب\t60%"
     result = parse_nor_paste(raw, max_score=20, default_skill="اختبار الرياضيات")
     assert result["skill"].unique().tolist() == ["اختبار الرياضيات"]
     assert result["score"].tolist() == [85.0, 60.0]
 
 
 def test_single_total_column_is_not_discarded():
-    raw = "اسم الطالب\\tالمجموع\\nطالب أ\\t15\\nطالب ب\\t10"
+    raw = "اسم الطالب\tالمجموع\nطالب أ\t15\nطالب ب\t10"
     result = parse_nor_paste(raw, max_score=20)
     assert result["skill"].unique().tolist() == ["الاختبار العام"]
     assert result["score"].tolist() == [75.0, 50.0]
