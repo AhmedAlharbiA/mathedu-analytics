@@ -11,7 +11,7 @@ IGNORE_COLUMNS = {"م", "رقم", "رقم الطالب", "الرقم", "التر
 def _key(value):
     value = str(value).strip().lower()
     value = re.sub(r"[ـًٌٍَُِّْ]", "", value)
-    return re.sub(r"\\s+", " ", value)
+    return re.sub(r"\s+", " ", value)
 
 def _number(series):
     text = series.astype("string").str.strip()
