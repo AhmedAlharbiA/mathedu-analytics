@@ -77,7 +77,7 @@ def load_arabic_pdf_font():
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
     font_path = "/tmp/NotoSansArabic.ttf"
-    font_url = "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansarabic/NotoSansArabic%5Bwght%5D.ttf"
+    font_url = "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansarabic/NotoSansArabic%5Bwdth%2Cwght%5D.ttf"
     response = requests.get(font_url, timeout=20)
     response.raise_for_status()
     with open(font_path, "wb") as font_file:
