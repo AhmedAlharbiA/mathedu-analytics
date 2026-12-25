@@ -5,7 +5,7 @@ copy or redistribute third-party PDFs; lesson-level catalog records must be
 verified against the corresponding official edition before being marked complete.
 """
 CURRICULUM_YEAR = "1448هـ"
-SOURCES = [
+SOURCES = [\n    {\n        "name": "كشوف — أدوات المعلم ومتابعة الطلاب",\n        "url": "https://kushoof.net/",\n        "type": "منصة مساندة",\n        "coverage": "أدوات المعلم والموارد التعليمية",\n        "notes": "مصدر مساعد للوصول إلى أدوات وموارد المعلم؛ لا يُعتمد وحده لتوثيق أسماء وحدات كتب الرياضيات.",\n    },
     {
         "name": "تحضيري — فهرس الكتب الدراسية 1448هـ",
         "url": "https://q.tahdiri.com/books/library",
