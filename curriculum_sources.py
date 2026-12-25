@@ -4,8 +4,17 @@ The registry links to public indexes and official book repositories. It does not
 copy or redistribute third-party PDFs; lesson-level catalog records must be
 verified against the corresponding official edition before being marked complete.
 """
+
 CURRICULUM_YEAR = "1448هـ"
-SOURCES = [\n    {\n        "name": "كشوف — أدوات المعلم ومتابعة الطلاب",\n        "url": "https://kushoof.net/",\n        "type": "منصة مساندة",\n        "coverage": "أدوات المعلم والموارد التعليمية",\n        "notes": "مصدر مساعد للوصول إلى أدوات وموارد المعلم؛ لا يُعتمد وحده لتوثيق أسماء وحدات كتب الرياضيات.",\n    },
+
+SOURCES = [
+    {
+        "name": "كشوف — أدوات المعلم ومتابعة الطلاب",
+        "url": "https://kushoof.net/",
+        "type": "منصة مساندة",
+        "coverage": "أدوات المعلم والموارد التعليمية",
+        "notes": "مصدر مساعد للوصول إلى أدوات وموارد المعلم؛ لا يُعتمد وحده لتوثيق أسماء وحدات كتب الرياضيات.",
+    },
     {
         "name": "تحضيري — فهرس الكتب الدراسية 1448هـ",
         "url": "https://q.tahdiri.com/books/library",
@@ -37,7 +46,9 @@ VERIFIED_CATALOG_COVERAGE = [
         "grade": "الصف الثالث الابتدائي",
         "term": "الفصل الدراسي الأول",
         "edition": "1448هـ",
-        "status": "جزئي — الفهرس المرجعي يعرض 11 وحدة و99 درسًا؛ الموجود داخل المنصة حاليًا جزء من الفصل الأول فقط، والفصل الثاني وبقية الدروس قيد الإدراج",\n        "reference_units": 11,\n        "reference_lessons": 99,
+        "status": "جزئي — الفهرس المرجعي يعرض 11 وحدة و99 درسًا؛ الموجود داخل المنصة حاليًا جزء من الفصل الأول فقط، والفصل الثاني وبقية الدروس قيد الإدراج",
+        "reference_units": 11,
+        "reference_lessons": 99,
         "source_url": "https://q.tahdiri.com/books/subject/423-الرياضيات-ثالث-ابتدائي",
     },
 ]
