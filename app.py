@@ -4,7 +4,7 @@ import plotly.express as px
 from io import BytesIO
 from treatment_plans import build_intervention_plan
 import nor_import
-from curriculum_catalog import (CURRICULUM_VERSION, CURRICULUM_SOURCE, get_grades, get_grade_names, get_terms, get_units, build_curriculum_plan)
+from curriculum_catalog import (CURRICULUM_VERSION, CURRICULUM_SOURCE, get_grades, get_grade_names, get_terms, get_units, build_curriculum_plan)\nfrom curriculum_sources import SOURCES, VERIFIED_CATALOG_COVERAGE, CURRICULUM_YEAR
 
 # Support both the current audited importer and older deployed revisions.
 if hasattr(nor_import, "parse_nor_paste_with_report"):
@@ -567,7 +567,17 @@ data = None
 if source == "إنشاء خطة علاجية من المنهج":
     st.markdown("## مكتبة المنهج والخطط العلاجية")
     st.markdown("اختر نطاق المنهج والاختبار، ثم حدد الموضوعات التي تريد تحسينها.")
-    st.info(f"حالة المكتبة: {CURRICULUM_VERSION}. المحتوى المعروض حاليًا نموذج تجريبي موثق جزئيًا، وسيتم توسيعه بعد التحقق من كتب الطبعات المعتمدة.")
+    st.info(f"إصدار الفهرسة: {CURRICULUM_YEAR}. لا تُعرض أي وحدة على أنها مكتملة إلا بعد مطابقتها مع فهرس الكتاب الرسمي وطبعة المقرر.")
+    with st.expander("مكتبة الكتب والمصادر المرجعية لجميع الصفوف", expanded=True):
+        st.markdown("روابط مرجعية للوصول إلى كتب الرياضيات وأجزائها وفهارس الوحدات والدروس. تُستخدم هذه المصادر للتحقق من المحتوى قبل اعتماده داخل الخطط.")
+        for source_item in SOURCES:
+            st.markdown(f"**[{source_item['name']}]({source_item['url']})** · {source_item['type']}")
+            st.caption(f"{source_item['coverage']} — {source_item['notes']}")
+        st.caption("تنبيه: توفر فهرس عام لا يعني أن جميع صفوف الرياضيات وفصولها أُدرجت بعد داخل المنصة؛ حالة التغطية تظهر بوضوح حتى لا يعتمد المعلم على محتوى ناقص.")
+    with st.expander("حالة توثيق المحتوى داخل المنصة"):
+        for item in VERIFIED_CATALOG_COVERAGE:
+            st.write(f"• {item['stage']} — {item['grade']} — {item['term']} — {item['edition']} — {item['status']}")
+            st.markdown(f"[فتح فهرس الكتاب المصدر]({item['source_url']})")
     p1, p2, p3 = st.columns(3)
     with p1:
         stage = st.selectbox("المرحلة الدراسية", get_grades())
