@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
+from io import BytesIO
 
 from math_analytics import (
     validate_data,
@@ -34,6 +35,39 @@ html, body, [data-testid="stAppViewContainer"] {
 }
 </style>
 """, unsafe_allow_html=True)
+
+
+
+def build_excel_report(summary, skills, students, treatment, individual, comparison, threshold):
+    """Create a single multi-sheet workbook for the classroom report."""
+    output = BytesIO()
+    summary_df = pd.DataFrame([
+        {"المؤشر": "عدد الطلاب", "القيمة": summary["total_students"]},
+        {"المؤشر": "عدد المهارات", "القيمة": summary["total_skills"]},
+        {"المؤشر": "عدد السجلات", "القيمة": summary["total_records"]},
+        {"المؤشر": "متوسط الدرجات (%)", "القيمة": summary["average_score"]},
+        {"المؤشر": "نسبة الإتقان (%)", "القيمة": summary["proficiency_rate"]},
+        {"المؤشر": "حد الإتقان المعتمد (%)", "القيمة": threshold},
+    ])
+    with pd.ExcelWriter(output, engine="openpyxl") as writer:
+        summary_df.to_excel(writer, sheet_name="ملخص التقرير", index=False)
+        skills.to_excel(writer, sheet_name="تحليل المهارات", index=False)
+        students.to_excel(writer, sheet_name="أداء الطلاب", index=False)
+        treatment.to_excel(writer, sheet_name="علاج المهارات", index=False)
+        individual.to_excel(writer, sheet_name="العلاج الفردي", index=False)
+        if comparison is not None and not comparison.empty:
+            comparison.to_excel(writer, sheet_name="قياس الأثر", index=False)
+        for worksheet in writer.book.worksheets:
+            worksheet.freeze_panes = "A2"
+            worksheet.auto_filter.ref = worksheet.dimensions
+            for column_cells in worksheet.columns:
+                max_length = max(
+                    (len(str(cell.value)) for cell in column_cells if cell.value is not None),
+                    default=10,
+                )
+                worksheet.column_dimensions[column_cells[0].column_letter].width = min(max(max_length + 3, 14), 48)
+    output.seek(0)
+    return output.getvalue()
 
 
 def read_assessment(uploaded_file):
@@ -151,6 +185,10 @@ if data is not None:
             proficiency_chart.update_layout(xaxis_title="نسبة الإتقان (%)", yaxis_title="المهارة")
             st.plotly_chart(proficiency_chart, use_container_width=True)
 
+        treatment = pd.DataFrame()
+        individual_df = pd.DataFrame()
+        comparison_display = None
+
         st.subheader("المهارات ذات الأولوية")
         weak_skills = skills[skills["average_score"] < threshold].copy()
         if weak_skills.empty:
@@ -231,6 +269,7 @@ if data is not None:
             file_name="تقرير_الطلاب.csv", mime="text/csv", use_container_width=True,
         )
 
+
         st.divider()
         st.subheader("قياس أثر الخطة العلاجية")
         st.write("بعد تنفيذ التدخل، ارفع نتائج الاختبار البعدي بنفس أسماء الطلاب والمهارات لمقارنة التحسن.")
@@ -275,6 +314,25 @@ if data is not None:
                 st.error(str(error))
             except Exception:
                 st.error("تعذر قراءة ملف الاختبار البعدي. تحقق من تنسيق الملف.")
+        st.divider()
+        st.subheader("التقرير الشامل")
+        report_bytes = build_excel_report(
+            summary,
+            skills_display,
+            student_display,
+            treatment,
+            individual_df,
+            comparison_display,
+            threshold,
+        )
+        st.download_button(
+            "تحميل التقرير الشامل بصيغة Excel",
+            data=report_bytes,
+            file_name="تقرير_تحليل_نتائج_الرياضيات.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True,
+        )
+
     except ValueError as error:
         st.error(str(error))
 else:
