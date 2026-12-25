@@ -4,6 +4,7 @@ import plotly.express as px
 from io import BytesIO
 from treatment_plans import build_intervention_plan
 import nor_import
+from curriculum_catalog import (CURRICULUM_VERSION, CURRICULUM_SOURCE, get_grades, get_grade_names, get_terms, get_units, build_curriculum_plan)
 
 # Support both the current audited importer and older deployed revisions.
 if hasattr(nor_import, "parse_nor_paste_with_report"):
@@ -555,7 +556,7 @@ st.caption("المنصة أداة مساندة لاتخاذ القرار الت�
 with st.sidebar:
     st.header("١. إعداد التحليل")
     threshold = st.slider("درجة الإتقان المطلوبة", min_value=1, max_value=100, value=60, help="أي طالب أو مهارة تقل نتيجته عن هذه الدرجة سيظهر ضمن أولويات المتابعة.")
-    source = st.radio("اختر طريقة إدخال النتائج", ["نسخ ولصق من نور", "رفع Excel أو CSV للتحليل", "بيانات تجريبية للتجربة"], help="النسخ واللصق هو الأسرع: انسخ جدول الطلاب والدرجات من نور ثم الصقه هنا.")
+    source = st.radio("اختر مسار العمل", ["نسخ ولصق من نور", "رفع Excel أو CSV للتحليل", "بيانات تجريبية للتجربة", "إنشاء خطة علاجية من المنهج"], help="حلل نتائج نور أو أنشئ خطة مباشرة من موضوعات المنهج.")
     st.divider()
     st.subheader("٢. بيانات التقرير")
     school_name = st.text_input("اسم المدرسة (اختياري)", placeholder="مثال: مدرسة ...")
@@ -563,7 +564,97 @@ with st.sidebar:
     class_name = st.text_input("الصف والفصل (اختياري)", placeholder="مثال: الثالث الابتدائي - أ")
 
 data = None
-if source == "بيانات تجريبية للتجربة":
+if source == "إنشاء خطة علاجية من المنهج":
+    st.markdown("## مكتبة المنهج والخطط العلاجية")
+    st.markdown("اختر نطاق المنهج والاختبار، ثم حدد الموضوعات التي تريد تحسينها.")
+    st.info(f"حالة المكتبة: {CURRICULUM_VERSION}. المحتوى المعروض حاليًا نموذج تجريبي موثق جزئيًا، وسيتم توسيعه بعد التحقق من كتب الطبعات المعتمدة.")
+    p1, p2, p3 = st.columns(3)
+    with p1:
+        stage = st.selectbox("المرحلة الدراسية", get_grades())
+    with p2:
+        grade = st.selectbox("الصف", get_grade_names(stage))
+    with p3:
+        term = st.selectbox("الفصل الدراسي", get_terms(stage, grade))
+    units = get_units(stage, grade, term)
+    period = st.selectbox("نوع الاختبار", ["اختبار الفترة الأولى", "اختبار الفترة الثانية", "اختبار نهاية الفصل", "اختبار تشخيصي", "خطة دعم عامة"])
+    st.caption("اختيار نوع الاختبار ينظم عنوان الخطة فقط؛ المعلم يحدد الدروس التي دخلت فعليًا في الاختبار وفق توزيع مدرسته.")
+    unit_names = [u["unit"] for u in units]
+    chosen_units = st.multiselect("الوحدات", unit_names, default=unit_names[:2] if period == "اختبار الفترة الأولى" else unit_names)
+    available_topics = [topic for unit in units if unit["unit"] in chosen_units for topic in unit["topics"]]
+    topic_names = [topic["name"] for topic in available_topics]
+    chosen_topics = st.multiselect("الموضوعات التي تحتاج إلى تحسين", topic_names, placeholder="اختر موضوعًا أو أكثر")
+    q1, q2, q3 = st.columns(3)
+    with q1:
+        target = st.slider("مستوى الإتقان المستهدف", 50, 100, 80, 5)
+    with q2:
+        duration = st.selectbox("مدة الخطة", [3, 5, 7, 10], index=1, format_func=lambda x: f"{x} أيام تعليمية")
+    with q3:
+        group = st.selectbox("الفئة المستهدفة", ["طالب واحد", "مجموعة صغيرة", "مجموعة علاجية", "الفصل كاملًا"], index=1)
+    student_label = st.text_input("اسم الطالب أو رمز المجموعة (اختياري)", placeholder="مثال: مجموعة الدعم 1")
+    if st.button("إنشاء الخطط العلاجية", type="primary", use_container_width=True):
+        if not chosen_topics:
+            st.warning("اختر موضوعًا واحدًا على الأقل لبناء الخطة.")
+        else:
+            st.session_state["curriculum_plans"] = [
+                build_curriculum_plan(topic, teacher_threshold=target, duration_days=duration, group_size=group)
+                for topic in available_topics if topic["name"] in chosen_topics
+            ]
+            st.session_state["curriculum_meta"] = {
+                "stage": stage, "grade": grade, "term": term, "period": period,
+                "student_label": student_label, "target": target,
+            }
+    plans = st.session_state.get("curriculum_plans", [])
+    meta = st.session_state.get("curriculum_meta", {})
+    if plans:
+        st.divider()
+        st.markdown("### الخطط العلاجية الجاهزة")
+        st.caption(f'{meta.get("stage","")} · {meta.get("grade","")} · رياضيات · {meta.get("term","")} · {meta.get("period","")}')
+        if meta.get("student_label"):
+            st.caption(f'الفئة: {meta["student_label"]}')
+        st.caption("راجع الخطة وعدّلها وفق استجابات الطلاب؛ مؤشرات التعثر احتمالات للفحص وليست حكمًا مؤكدًا على سبب الخطأ.")
+        for idx, plan in enumerate(plans, 1):
+            with st.container(border=True):
+                st.markdown(f"#### {idx:02d} · {plan['الموضوع']}")
+                st.caption(plan["الوحدة"])
+                st.markdown(f"**الهدف التعليمي**  \n{plan['الهدف التعليمي']}")
+                a, b = st.columns(2)
+                with a:
+                    st.markdown("**المتطلبات السابقة**")
+                    for item in plan["المتطلبات السابقة"]:
+                        st.write("• " + item)
+                    st.markdown("**مؤشرات التعثر المحتملة**")
+                    for item in plan["مؤشرات التعثر المحتملة"]:
+                        st.write("• " + item)
+                    st.markdown("**الأنشطة العلاجية**")
+                    for item in plan["الأنشطة العلاجية"]:
+                        st.write("• " + item)
+                with b:
+                    st.markdown("**مسار التنفيذ**")
+                    for step, detail in plan["خطوات التنفيذ"]:
+                        st.markdown(f"**{step}**")
+                        st.write(detail)
+                    st.markdown("**التقويم ومعيار الإتقان**")
+                    st.write(plan["أداة التقويم"])
+                    st.success(plan["معيار الإتقان"])
+                    st.caption(f'{plan["المدة المقترحة"]} · {plan["تنظيم المجموعة"]}')
+                st.info(plan["ملاحظة"])
+        export_rows = []
+        for plan in plans:
+            row = {"المرحلة": meta.get("stage"), "الصف": meta.get("grade"),
+                   "المادة": "الرياضيات", "الفصل": meta.get("term"),
+                   "نوع الاختبار": meta.get("period")}
+            for key, value in plan.items():
+                if isinstance(value, list):
+                    value = "؛ ".join(value)
+                elif key == "خطوات التنفيذ":
+                    value = " | ".join(f"{a}: {b}" for a, b in value)
+                row[key] = value
+            export_rows.append(row)
+        export_df = pd.DataFrame(export_rows)
+        st.download_button("تنزيل الخطط العلاجية", data=export_df.to_csv(index=False).encode("utf-8-sig"),
+                           file_name="خطط_علاجية_من_المنهج.csv", mime="text/csv", use_container_width=True)
+    st.caption("مصدر فهرس الموضوعات: " + CURRICULUM_SOURCE)
+elif source == "بيانات تجريبية للتجربة":
     try:
         data = pd.read_csv("sample_data/demo_results.csv")
         st.info("أنت الآن في وضع التجربة. اختر «نسخ ولصق من نور» لإدخال نتائج فصلك بسرعة.")
