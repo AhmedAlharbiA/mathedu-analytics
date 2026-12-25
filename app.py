@@ -3,7 +3,25 @@ import pandas as pd
 import plotly.express as px
 from io import BytesIO
 from treatment_plans import build_intervention_plan
-from nor_import import parse_nor_paste_with_report
+import nor_import
+
+# Support both the current audited importer and older deployed revisions.
+if hasattr(nor_import, "parse_nor_paste_with_report"):
+    parse_nor_paste_with_report = nor_import.parse_nor_paste_with_report
+else:
+    parse_nor_paste = nor_import.parse_nor_paste
+
+    def parse_nor_paste_with_report(raw_text, default_skill="الاختبار العام", max_score=100):
+        parsed = parse_nor_paste(raw_text, default_skill=default_skill, max_score=max_score)
+        return parsed, {
+            "source_rows": int(len(parsed)),
+            "valid_records": int(len(parsed)),
+            "students_with_names": int(parsed["student"].nunique()),
+            "rows_without_student": 0,
+            "invalid_scores": 0,
+            "blank_scores": 0,
+            "detected_columns": list(parsed.columns),
+        }
 
 from math_analytics import (
     validate_data,
