@@ -33,6 +33,9 @@ from math_analytics import (
 
 st.set_page_config(page_title="منصة تحليل نتائج الرياضيات", page_icon="📊", layout="wide")
 
+# Keep all Plotly visuals on a light, readable canvas.
+px.defaults.template = "plotly_white"
+
 st.markdown("""
 <style>
 :root {
@@ -589,9 +592,15 @@ if data is not None:
                 labels={"skill": "المهارة", "average_score": "متوسط الدرجة"},
             )
             chart.update_layout(
-                yaxis={"categoryorder": "total ascending"},
-                xaxis_title="متوسط الدرجة (%)", yaxis_title="المهارة",
+                template="plotly_white",
+                paper_bgcolor="#FFFFFF",
+                plot_bgcolor="#FFFFFF",
+                font={"color": "#34465A", "family": "Arial, sans-serif", "size": 13},
+                yaxis={"categoryorder": "total ascending", "gridcolor": "#EEF2F6"},
+                xaxis={"title": "متوسط الدرجة (%)", "gridcolor": "#E8EDF2", "zerolinecolor": "#DCE3EB"},
+                yaxis_title="المهارة",
                 coloraxis_colorbar_title="الدرجة",
+                margin={"l": 12, "r": 12, "t": 24, "b": 24},
             )
             st.plotly_chart(chart, use_container_width=True)
         with right:
@@ -601,7 +610,15 @@ if data is not None:
                 range_x=[0, 100],
                 labels={"skill": "المهارة", "proficiency_rate": "نسبة الإتقان"},
             )
-            proficiency_chart.update_layout(xaxis_title="نسبة الإتقان (%)", yaxis_title="المهارة")
+            proficiency_chart.update_layout(
+                template="plotly_white",
+                paper_bgcolor="#FFFFFF",
+                plot_bgcolor="#FFFFFF",
+                font={"color": "#34465A", "family": "Arial, sans-serif", "size": 13},
+                xaxis={"title": "نسبة الإتقان (%)", "gridcolor": "#E8EDF2", "zerolinecolor": "#DCE3EB"},
+                yaxis={"title": "المهارة", "gridcolor": "#EEF2F6"},
+                margin={"l": 12, "r": 12, "t": 24, "b": 24},
+            )
             st.plotly_chart(proficiency_chart, use_container_width=True)
 
         treatment = pd.DataFrame()
