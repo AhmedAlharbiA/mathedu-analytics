@@ -111,16 +111,24 @@ def parse_nor_paste_with_report(raw_text, default_skill="الاختبار الع
         })
     else:
         candidates = []
+        score_candidates = []
         for col in frame.columns:
             key = _key(col)
-            if col == student_col or key in IGNORE_COLUMNS or key in TOTAL_ALIASES:
+            if col == student_col or key in IGNORE_COLUMNS:
                 excluded_columns.append(str(col))
                 continue
             numeric, _ = _number(frame[col])
-            if numeric.notna().any():
+            if key in SCORE_ALIASES and numeric.notna().any():
+                score_candidates.append((col, frame[col]))
+            elif key in TOTAL_ALIASES:
+                excluded_columns.append(str(col))
+            elif numeric.notna().any():
                 candidates.append((col, frame[col]))
             else:
                 excluded_columns.append(str(col))
+        # Prefer skill columns when present; otherwise treat one overall score column as the selected assessment.
+        if not candidates:
+            candidates = score_candidates
         if not candidates:
             raise ValueError("لم أجد عمود درجات رقميًا. تأكد من أن الدرجات ظاهرة في الجدول.")
         detected_columns = [student_col] + [c for c, _ in candidates]
