@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 from io import BytesIO
+from treatment_plans import build_intervention_plan
 
 from math_analytics import (
     validate_data,
@@ -369,44 +370,11 @@ def read_assessment(uploaded_file):
     return pd.read_csv(uploaded_file)
 
 
-def arabic_skill_advice(skill, score):
-    name = str(skill).strip().lower()
-    if any(word in name for word in ["جمع", "addition", "add"]):
-        activity = "استخدام خط الأعداد والمكعبات وبطاقات تكوين العدد، ثم الانتقال تدريجيًا إلى الجمع الذهني."
-    elif any(word in name for word in ["طرح", "subtraction", "subtract"]):
-        activity = "تمثيل الطرح بالمحسوسات وخط الأعداد، والتدرب على إيجاد الفرق والتحقق بالجمع."
-    elif any(word in name for word in ["ضرب", "multiplication", "multiply"]):
-        activity = "بناء المصفوفات ومجموعات متساوية وربط الجمع المتكرر بحقائق الضرب."
-    elif any(word in name for word in ["قسم", "division", "divide"]):
-        activity = "توزيع المحسوسات بالتساوي وربط القسمة بالضرب باستخدام حقائق مترابطة."
-    elif any(word in name for word in ["كسر", "fraction"]):
-        activity = "استخدام شرائط الكسور والتمثيل البصري ومقارنة الكسور من خلال نماذج محسوسة."
-    elif any(word in name for word in ["قياس", "measurement"]):
-        activity = "تطبيقات عملية بأدوات القياس، وتقدير الأطوال ثم القياس الفعلي ومقارنة النتائج."
-    elif any(word in name for word in ["هندس", "geometry", "shape"]):
-        activity = "استخدام المجسمات والأشكال والبطاقات لتصنيف الخصائص ورسم النماذج."
-    else:
-        activity = "تجزئة المهارة إلى خطوات قصيرة، وشرح نموذج محلول، ثم تدريب موجه فمستقل مع تغذية راجعة فورية."
-
-    if score < 40:
-        level = "علاج مكثف"
-        action = "إعادة بناء المفهوم من المتطلبات السابقة باستخدام المحسوسات، ومجموعة صغيرة، وتدريب يومي قصير."
-        duration = "أسبوعان مع متابعة يومية"
-    elif score < 60:
-        level = "علاج موجه"
-        action = "شرح مصغر يتبعه تدريب متدرج، وتصحيح الأخطاء الشائعة، ثم تقويم قصير."
-        duration = "أسبوع مع متابعة مرتين"
-    else:
-        level = "تعزيز وإثراء"
-        action = "تدريبات تطبيقية ومسائل متنوعة لتعميق الفهم وتثبيت الإتقان."
-        duration = "حصة تعزيزية ثم تحقق"
-
-    return {
-        "مستوى التدخل": level,
-        "الإجراء التعليمي المقترح": action + " " + activity,
-        "المدة المقترحة": duration,
-        "أداة التحقق": "تقويم قصير من 3–5 فقرات، ثم إعادة القياس ومقارنة النتيجة.",
-    }
+def arabic_skill_advice(skill, score, threshold=60, student=None):
+    plan = build_intervention_plan(skill, score, threshold=threshold, student=student)
+    if student is None:
+        plan.pop("رمز الطالب", None)
+    return plan
 
 
 st.title("منصة تحليل نتائج الرياضيات")
@@ -517,7 +485,7 @@ if data is not None:
             plans = []
             for _, row in weak_skills.iterrows():
                 plan = {"المهارة": translate_skill_name(row["skill"]), "متوسط الدرجة": row["average_score"]}
-                plan.update(arabic_skill_advice(row["skill"], row["average_score"]))
+                plan.update(arabic_skill_advice(row["skill"], row["average_score"], threshold=threshold))
                 plans.append(plan)
             treatment = pd.DataFrame(plans)
             st.caption("مقترحات أولية تُراجع وتُعدّل وفق تحليل أخطاء الطلاب واحتياجاتهم الفعلية.")
@@ -534,12 +502,10 @@ if data is not None:
         individual_plans = []
         for _, row in data.iterrows():
             if row["score"] < threshold:
-                plan = {
-                    "رمز الطالب": row["student"],
-                    "المهارة المستهدفة": translate_skill_name(row["skill"]),
-                    "الدرجة القبلية": row["score"],
-                }
-                plan.update(arabic_skill_advice(row["skill"], row["score"]))
+                plan = arabic_skill_advice(
+                    row["skill"], row["score"], threshold=threshold, student=row["student"]
+                )
+                plan["الدرجة القبلية"] = row["score"]
                 individual_plans.append(plan)
 
         if individual_plans:
