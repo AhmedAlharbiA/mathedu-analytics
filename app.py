@@ -6,6 +6,7 @@ from analytics import (
     validate_data,
     calculate_summary,
     skill_analysis,
+    student_analysis,
 )
 
 st.set_page_config(
@@ -20,76 +21,125 @@ html, body, [class*="css"] {
     direction: rtl;
     text-align: right;
 }
+[data-testid="stMetricValue"] { direction: rtl; }
 </style>
 """, unsafe_allow_html=True)
 
 st.title("📊 منصة تحليل نتائج الرياضيات")
-st.subheader("MathEdu Analytics")
-st.write("منصة تساعد معلمي الرياضيات على تحليل نتائج الطلاب واكتشاف المهارات التي تحتاج إلى تحسين.")
+st.caption("MathEdu Analytics")
+st.write("حلّل نتائج طلابك، وحدد المهارات ذات الأولوية، وتابع مستوى الإتقان.")
 
-uploaded_file = st.file_uploader(
-    "ارفع ملف نتائج الطلاب بصيغة CSV",
-    type=["csv"]
-)
+with st.sidebar:
+    st.header("إعدادات التحليل")
+    threshold = st.slider("حد الإتقان (%)", min_value=1, max_value=100, value=60)
+    source = st.radio("مصدر البيانات", ["بيانات تجريبية", "رفع ملف CSV"])
 
-if uploaded_file is not None:
+data = None
+if source == "بيانات تجريبية":
     try:
-        data = pd.read_csv(uploaded_file)
+        data = pd.read_csv("sample_data/demo_results.csv")
+        st.info("تعرض المنصة الآن بيانات تجريبية. ارفع ملف فصلك من القائمة الجانبية لتحليل نتائجك.")
+    except FileNotFoundError:
+        st.error("تعذر العثور على ملف البيانات التجريبية.")
+else:
+    uploaded_file = st.file_uploader(
+        "ارفع ملف نتائج الطلاب بصيغة CSV",
+        type=["csv"],
+        help="الأعمدة المطلوبة: student و skill و score. الدرجة من 0 إلى 100.",
+    )
+    if uploaded_file is not None:
+        try:
+            data = pd.read_csv(uploaded_file)
+        except Exception as error:
+            st.error(f"تعذر قراءة الملف: {error}")
+
+if data is not None:
+    try:
         data = validate_data(data)
-        summary = calculate_summary(data)
+        summary = calculate_summary(data, threshold)
+        skills = skill_analysis(data, threshold)
+        students = student_analysis(data, threshold)
 
-        st.success("تم تحميل البيانات وتحليلها بنجاح.")
-
-        col1, col2, col3, col4 = st.columns(4)
-
-        col1.metric("عدد الطلاب", summary["total_students"])
-        col2.metric("عدد المهارات", summary["total_skills"])
-        col3.metric("متوسط الدرجات", summary["average_score"])
-        col4.metric("نسبة الإتقان", f'{summary["proficiency_rate"]}%')
+        st.success("تم تحليل البيانات بنجاح.")
+        c1, c2, c3, c4, c5 = st.columns(5)
+        c1.metric("عدد الطلاب", summary["total_students"])
+        c2.metric("عدد المهارات", summary["total_skills"])
+        c3.metric("عدد السجلات", summary["total_records"])
+        c4.metric("متوسط الدرجات", f'{summary["average_score"]}%')
+        c5.metric("نسبة الإتقان", f'{summary["proficiency_rate"]}%')
 
         st.divider()
+        left, right = st.columns(2)
+        with left:
+            st.subheader("متوسط الأداء حسب المهارة")
+            chart = px.bar(
+                skills,
+                x="average_score",
+                y="skill",
+                orientation="h",
+                color="average_score",
+                range_x=[0, 100],
+                labels={"skill": "المهارة", "average_score": "متوسط الدرجة"},
+            )
+            chart.update_layout(yaxis={"categoryorder": "total ascending"})
+            st.plotly_chart(chart, use_container_width=True)
+        with right:
+            st.subheader("نسبة الإتقان حسب المهارة")
+            proficiency_chart = px.bar(
+                skills,
+                x="proficiency_rate",
+                y="skill",
+                orientation="h",
+                range_x=[0, 100],
+                labels={"skill": "المهارة", "proficiency_rate": "نسبة الإتقان"},
+            )
+            st.plotly_chart(proficiency_chart, use_container_width=True)
 
-        st.subheader("تحليل أداء المهارات")
-        skills = skill_analysis(data)
+        st.subheader("المهارات ذات الأولوية")
+        weak_skills = skills[skills["average_score"] < threshold]
+        if weak_skills.empty:
+            st.success("جميع المهارات وصلت إلى حد الإتقان المحدد.")
+        else:
+            st.warning(f"يوجد {len(weak_skills)} مهارة تحتاج إلى خطة علاجية.")
+            st.dataframe(weak_skills, use_container_width=True, hide_index=True)
 
-        chart = px.bar(
-            skills,
-            x="skill",
-            y="average_score",
-            color="average_score",
-            title="متوسط درجات الطلاب حسب المهارة",
-            labels={
-                "skill": "المهارة",
-                "average_score": "متوسط الدرجة",
-            },
-        )
+        st.subheader("تحليل أداء الطلاب")
+        st.dataframe(students, use_container_width=True, hide_index=True)
 
-        st.plotly_chart(chart, use_container_width=True)
-
-        st.subheader("تفاصيل تحليل المهارات")
-        st.dataframe(skills, use_container_width=True)
-
-        csv = skills.to_csv(index=False).encode("utf-8-sig")
-
-        st.download_button(
+        report = skills.to_csv(index=False).encode("utf-8-sig")
+        student_report = students.to_csv(index=False).encode("utf-8-sig")
+        d1, d2 = st.columns(2)
+        d1.download_button(
             "تحميل تقرير المهارات",
-            data=csv,
+            data=report,
             file_name="math_skills_report.csv",
             mime="text/csv",
+            use_container_width=True,
+        )
+        d2.download_button(
+            "تحميل تقرير الطلاب",
+            data=student_report,
+            file_name="student_performance_report.csv",
+            mime="text/csv",
+            use_container_width=True,
         )
 
-    except Exception as error:
-        st.error(f"حدث خطأ أثناء تحليل الملف: {error}")
-
+    except ValueError as error:
+        st.error(str(error))
 else:
-    st.info("ارفع ملف CSV للبدء، أو استخدم البيانات التجريبية عند تجهيزها.")
+    st.info("اختر البيانات التجريبية أو ارفع ملف CSV للبدء.")
 
-    st.markdown("""
-    **صيغة الأعمدة المطلوبة في ملف CSV:**
+with st.expander("طريقة تجهيز ملف النتائج"):
+    st.markdown(
+        """
+        جهّز ملف CSV بثلاثة أعمدة بهذه الأسماء:
 
-    - `student`: اسم أو رمز الطالب
-    - `skill`: اسم المهارة
-    - `score`: الدرجة من 0 إلى 100
+        | student | skill | score |
+        |---|---|---:|
+        | الطالب 1 | الجمع | 85 |
+        | الطالب 1 | الطرح | 70 |
+        | الطالب 2 | الجمع | 55 |
 
-    لا ترفع بيانات شخصية حقيقية للطلاب.
-    """)
+        **مهم:** استخدم رمزًا للطالب بدل اسمه الكامل حفاظًا على الخصوصية.
+        """
+    )
