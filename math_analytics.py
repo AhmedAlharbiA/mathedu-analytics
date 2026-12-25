@@ -78,3 +78,24 @@ def student_analysis(df, proficiency_threshold=60):
         .reset_index()
     )
     return result.sort_values("average_score").reset_index(drop=True)
+
+
+def compare_assessments(before, after):
+    """Compare two validated assessments by student and skill."""
+    before = validate_data(before)
+    after = validate_data(after)
+    keys = ["student", "skill"]
+    first = before.groupby(keys, as_index=False)["score"].mean().rename(
+        columns={"score": "before_score"}
+    )
+    second = after.groupby(keys, as_index=False)["score"].mean().rename(
+        columns={"score": "after_score"}
+    )
+    result = first.merge(second, on=keys, how="inner")
+    if result.empty:
+        raise ValueError("لا توجد أسماء طلاب ومهارات مشتركة للمقارنة بين الاختبارين.")
+    result["improvement"] = (result["after_score"] - result["before_score"]).round(2)
+    result["status"] = result["improvement"].apply(
+        lambda value: "تحسن" if value > 0 else "ثبات" if value == 0 else "تراجع"
+    )
+    return result.sort_values(["student", "skill"]).reset_index(drop=True)
