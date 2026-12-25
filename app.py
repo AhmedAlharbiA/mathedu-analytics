@@ -3,6 +3,7 @@ import pandas as pd
 import plotly.express as px
 from io import BytesIO
 from treatment_plans import build_intervention_plan
+from nor_import import parse_nor_paste
 
 from math_analytics import (
     validate_data,
@@ -399,7 +400,7 @@ st.caption("المنصة أداة مساندة لاتخاذ القرار الت�
 with st.sidebar:
     st.header("١. إعداد التحليل")
     threshold = st.slider("درجة الإتقان المطلوبة", min_value=1, max_value=100, value=60, help="أي طالب أو مهارة تقل نتيجته عن هذه الدرجة سيظهر ضمن أولويات المتابعة.")
-    source = st.radio("اختر مصدر النتائج", ["بيانات تجريبية للتجربة", "رفع ملف نتائج الطلاب"], help="يمكنك تجربة المنصة أولًا قبل إدخال بيانات فصلك.")
+    source = st.radio("اختر طريقة إدخال النتائج", ["نسخ ولصق من نور", "رفع ملف Excel أو CSV", "بيانات تجريبية للتجربة"], help="النسخ واللصق هو الأسرع: انسخ جدول الطلاب والدرجات من نور ثم الصقه هنا.")
     st.divider()
     st.subheader("٢. بيانات التقرير")
     school_name = st.text_input("اسم المدرسة (اختياري)", placeholder="مثال: مدرسة ...")
@@ -410,9 +411,35 @@ data = None
 if source == "بيانات تجريبية للتجربة":
     try:
         data = pd.read_csv("sample_data/demo_results.csv")
-        st.info("أنت الآن في وضع التجربة. اختر «رفع ملف نتائج الطلاب» من القائمة الجانبية لتحليل بيانات فصلك.")
+        st.info("أنت الآن في وضع التجربة. اختر «نسخ ولصق من نور» لإدخال نتائج فصلك بسرعة.")
     except FileNotFoundError:
         st.error("تعذر العثور على ملف البيانات التجريبية.")
+elif source == "نسخ ولصق من نور":
+    st.subheader("٣. الصق جدول الدرجات من نور")
+    st.markdown("افتح نتائج الطلاب في نور، وحدد الجدول مع عناوين الأعمدة، ثم انسخه والصقه في المربع. لا تحتاج إلى تعديل الجدول أو تحويله إلى Excel.")
+    st.info("تُعالج البيانات داخل جلسة التحليل. تجنب مشاركة بيانات الطلاب خارج الأنظمة المعتمدة في مدرستك.")
+    pasted_table = st.text_area("الصق الجدول هنا", height=220,
+        placeholder="اسم الطالب    الدرجة\nطالب ١    18\nطالب ٢    15", key="noor_pasted_table")
+    paste_col1, paste_col2 = st.columns(2)
+    with paste_col1:
+        default_skill = st.text_input("اسم الاختبار أو المهارة", value="الاختبار العام",
+            help="إذا كان الجدول يحتوي على عمود درجة واحد فقط، سيُستخدم هذا الاسم.")
+    with paste_col2:
+        max_score = st.number_input("الدرجة العظمى في نور", min_value=1.0, max_value=1000.0,
+            value=100.0, step=1.0,
+            help="مثال: إذا كانت الدرجة من 20 فاكتب 20، وستحوّلها المنصة تلقائيًا إلى نسبة من 100.")
+    if st.button("تحليل الدرجات الملصقة", type="primary", use_container_width=True):
+        try:
+            parsed = parse_nor_paste(pasted_table, default_skill=default_skill, max_score=max_score)
+            st.session_state["noor_import_data"] = parsed
+            st.success(f"تم التعرف على {parsed['student'].nunique()} طالبًا و{parsed['skill'].nunique()} مهارة/اختبار.")
+        except ValueError as exc:
+            st.session_state.pop("noor_import_data", None)
+            st.error(str(exc))
+    data = st.session_state.get("noor_import_data")
+    if data is not None:
+        st.caption("معاينة البيانات بعد التحويل — راجعها قبل متابعة التحليل.")
+        st.dataframe(data.head(15), use_container_width=True, hide_index=True)
 else:
     uploaded_file = st.file_uploader(
         "٣. ارفع ملف نتائج الاختبار",
