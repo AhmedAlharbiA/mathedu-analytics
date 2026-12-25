@@ -126,15 +126,14 @@ def _pdf_rtl(value):
     from bidi.algorithm import get_display
 
     text = unicodedata.normalize("NFC", str(value if value is not None else ""))
-    text = text.replace("\\u200f", "").replace("\\u200e", "").replace("\\u202a", "").replace("\\u202c", "")
-    text = re.sub(r"[ \\t]+", " ", text).strip()
-    # Remove sentence-ending dots from Arabic report cells to avoid isolated punctuation at line edges.
-    text = re.sub(r"\\s*[.،؛]+\\s*$", "", text)
-    if not re.search(r"[\\u0600-\\u06FF]", text):
+    text = text.replace("\u200f", "").replace("\u200e", "").replace("\u202a", "").replace("\u202c", "")
+    text = re.sub(r"[ \t]+", " ", text).strip()
+    # Keep Arabic punctuation attached to the phrase and avoid a dangling full stop.
+    text = re.sub(r"\s*[.،؛]+\s*$", "", text)
+    if not re.search(r"[\u0600-\u06FF]", text):
         return html.escape(text)
     shaped = arabic_reshaper.reshape(text)
     return get_display(shaped, base_dir="R")
-
 
 def _pdf_table(dataframe, styles, max_rows=250, available_width=265):
     from reportlab.platypus import Table, TableStyle, Paragraph
