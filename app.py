@@ -35,69 +35,44 @@ st.set_page_config(page_title="منصة تحليل نتائج الرياضيات
 
 st.markdown("""
 <style>
-:root {
-    --navy: #081D3A;
-    --gold: #B99A62;
-    --ink: #1F2937;
-    --muted: #344054;
-    --line: #E2E8F0;
+:root { --navy:#081D3A; --gold:#C6A66B; --ink:#142238; --line:#D6DEE8; }
+html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"],
+[data-testid="stMain"], [data-testid="stMainBlockContainer"] {
+ color-scheme:light !important; font-family:"Noto Sans Arabic","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif !important;
+ color:var(--ink) !important;
 }
-html, body, [data-testid="stAppViewContainer"] {
-    font-family: "Noto Sans Arabic", "Noto Naskh Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
-    color: #111827 !important;
-}
-[data-testid="stAppViewContainer"] p,
-[data-testid="stAppViewContainer"] li,
-[data-testid="stAppViewContainer"] label,
-[data-testid="stAppViewContainer"] [data-testid="stMarkdownContainer"],
-[data-testid="stAppViewContainer"] [data-testid="stWidgetLabel"] {
-    color: #172033 !important;
-}
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
-    color: #344054 !important;
-}
-[data-testid="stDataFrame"] {
-    color: #111827 !important;
-}
-[data-testid="stMarkdownContainer"], [data-testid="stTitle"],
-[data-testid="stHeader"], [data-testid="stSubheader"],
-[data-testid="stCaptionContainer"], [data-testid="stWidgetLabel"],
-[data-testid="stAlert"], [data-testid="stExpander"] summary,
-[data-testid="stMetricLabel"], [data-testid="stMetricValue"],
-[data-testid="stFileUploader"], [data-testid="stRadio"],
-[data-testid="stSelectbox"], [data-testid="stSlider"] {
-    direction: rtl;
-    text-align: right;
-    unicode-bidi: plaintext;
-}
-[data-testid="stMarkdownContainer"] p,
-[data-testid="stMarkdownContainer"] li,
-[data-testid="stWidgetLabel"] p {
-    font-size: 1.02rem;
-    line-height: 1.85;
-}
-[data-testid="stTitle"] h1 { font-size: 2.05rem; font-weight: 800; color: var(--navy); }
-[data-testid="stSubheader"] h2, [data-testid="stSubheader"] h3 {
-    font-size: 1.35rem; font-weight: 750; color: var(--navy);
-}
-[data-testid="stMetric"] {
-    background: #F7F9FC; border: 1px solid var(--line);
-    border-radius: 14px; padding: 14px 16px;
-}
-[data-testid="stMetricLabel"] { font-size: 0.95rem; }
-[data-testid="stMetricValue"] { font-size: 1.8rem; font-weight: 800; }
-[data-testid="stSidebar"] {
-    background: #F7F9FC;
-}
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
-[data-testid="stSidebar"] [data-testid="stWidgetLabel"] {
-    direction: rtl; text-align: right; unicode-bidi: plaintext;
-}
-.stButton button, .stDownloadButton button {
-    border-radius: 10px; min-height: 2.8rem; font-weight: 700;
-}
-[data-testid="stDataFrame"] { border: 1px solid var(--line); border-radius: 12px; }
-div[data-testid="stFileUploader"] section { border-radius: 12px; }
+[data-testid="stAppViewContainer"] { background:#FFFFFF !important; }
+[data-testid="stAppViewContainer"] p, [data-testid="stAppViewContainer"] li,
+[data-testid="stAppViewContainer"] label, [data-testid="stMarkdownContainer"],
+[data-testid="stWidgetLabel"], [data-testid="stCaptionContainer"],
+[data-testid="stAlert"] { color:var(--ink) !important; opacity:1 !important; }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { color:#475569 !important; font-size:.95rem !important; }
+[data-testid="stMarkdownContainer"], [data-testid="stTitle"], [data-testid="stHeader"],
+[data-testid="stSubheader"], [data-testid="stCaptionContainer"], [data-testid="stWidgetLabel"],
+[data-testid="stAlert"], [data-testid="stExpander"] summary, [data-testid="stMetricLabel"],
+[data-testid="stMetricValue"], [data-testid="stFileUploader"], [data-testid="stRadio"],
+[data-testid="stSelectbox"], [data-testid="stSlider"], [data-testid="stNumberInput"],
+[data-testid="stTextInput"], [data-testid="stTextArea"] { direction:rtl; text-align:right; unicode-bidi:plaintext; }
+[data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li,
+[data-testid="stWidgetLabel"] p { font-size:1.06rem !important; line-height:1.9 !important; }
+[data-testid="stTitle"] h1 { font-size:2.15rem !important; font-weight:850 !important; color:var(--navy) !important; }
+[data-testid="stSubheader"] h2, [data-testid="stSubheader"] h3, h2, h3 { font-size:1.38rem !important; font-weight:800 !important; color:var(--navy) !important; }
+[data-testid="stMetric"] { background:#F1F5F9 !important; border:1px solid #CBD5E1 !important; border-top:4px solid var(--gold) !important; border-radius:14px; padding:16px !important; }
+[data-testid="stMetricLabel"] { color:#334155 !important; font-size:.98rem !important; font-weight:700 !important; }
+[data-testid="stMetricValue"] { color:var(--navy) !important; font-size:1.9rem !important; font-weight:850 !important; }
+[data-testid="stSidebar"] { background:#F1F5F9 !important; border-left:1px solid var(--line); }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"], [data-testid="stSidebar"] [data-testid="stWidgetLabel"] { direction:rtl; text-align:right; color:var(--ink) !important; }
+[data-testid="stTextInput"] input, [data-testid="stNumberInput"] input, [data-testid="stTextArea"] textarea,
+[data-testid="stSelectbox"] div[data-baseweb="select"] > div { background:#FFFFFF !important; color:#142238 !important; border:1px solid #AAB8C8 !important; border-radius:9px !important; }
+[data-testid="stRadio"] label, [data-testid="stCheckbox"] label { color:#142238 !important; font-weight:600 !important; }
+[data-testid="stAlert"] { border-radius:12px !important; border:1px solid #CBD5E1 !important; }
+.stButton button, .stDownloadButton button { border-radius:11px !important; min-height:3rem !important; font-weight:800 !important; font-size:1rem !important; opacity:1 !important; }
+.stButton button[kind="primary"], .stDownloadButton button { background:var(--navy) !important; color:#FFFFFF !important; border:1px solid var(--navy) !important; }
+.stButton button[kind="secondary"] { background:#FFFFFF !important; color:var(--navy) !important; border:1.5px solid #8A9AAF !important; }
+.stButton button:hover, .stDownloadButton button:hover { filter:brightness(1.12); border-color:var(--gold) !important; }
+[data-testid="stDataFrame"] { border:1px solid #CBD5E1 !important; border-radius:12px; }
+[data-testid="stExpander"] { border:1px solid #D6DEE8 !important; border-radius:12px !important; background:#FFFFFF !important; }
+hr { border-color:#D6DEE8 !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -418,7 +393,7 @@ st.caption("المنصة أداة مساندة لاتخاذ القرار الت�
 with st.sidebar:
     st.header("١. إعداد التحليل")
     threshold = st.slider("درجة الإتقان المطلوبة", min_value=1, max_value=100, value=60, help="أي طالب أو مهارة تقل نتيجته عن هذه الدرجة سيظهر ضمن أولويات المتابعة.")
-    source = st.radio("اختر طريقة إدخال النتائج", ["نسخ ولصق من نور", "رفع ملف Excel أو CSV", "بيانات تجريبية للتجربة"], help="النسخ واللصق هو الأسرع: انسخ جدول الطلاب والدرجات من نور ثم الصقه هنا.")
+    source = st.radio("اختر طريقة إدخال النتائج", ["نسخ ولصق من نور", "رفع Excel أو CSV للتحليل", "بيانات تجريبية للتجربة"], help="النسخ واللصق هو الأسرع: انسخ جدول الطلاب والدرجات من نور ثم الصقه هنا.")
     st.divider()
     st.subheader("٢. بيانات التقرير")
     school_name = st.text_input("اسم المدرسة (اختياري)", placeholder="مثال: مدرسة ...")
@@ -649,7 +624,8 @@ if data is not None:
             except Exception:
                 st.error("تعذر قراءة ملف الاختبار البعدي. تحقق من تنسيق الملف.")
         st.divider()
-        st.subheader("رابعًا: تحميل التقارير ومشاركتها")
+        st.subheader("رابعًا: التقارير النهائية")
+        st.caption("بعد اكتمال التحليل، حمّل نسخة Excel القابلة للفرز والمراجعة أو تقرير PDF المنسق للطباعة والمشاركة.")
         report_bytes = build_excel_report(
             summary,
             skills_display,
@@ -664,27 +640,41 @@ if data is not None:
                 summary, skills_display, student_display, treatment, individual_df,
                 comparison_display, threshold, school_name, teacher_name, class_name,
             )
+            report_col_pdf, report_col_excel = st.columns(2)
+            with report_col_pdf:
+                st.download_button(
+                    "تحميل تقرير PDF للطباعة",
+                    data=pdf_bytes,
+                    file_name="تقرير_تحليل_نتائج_الرياضيات.pdf",
+                    mime="application/pdf",
+                    use_container_width=True,
+                    type="primary",
+                )
+            with report_col_excel:
+                st.download_button(
+                    "تحميل تقرير Excel التفصيلي",
+                    data=report_bytes,
+                    file_name="تقرير_تحليل_نتائج_الرياضيات.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True,
+                    type="primary",
+                )
+        except Exception as pdf_error:
+            st.error("تعذر إنشاء تقرير PDF في هذه المحاولة. تقرير Excel يظل متاحًا.")
+            st.caption(f"تفاصيل فنية: {type(pdf_error).__name__}: {pdf_error}")
             st.download_button(
-                "تحميل التقرير الرسمي للطباعة (PDF)",
-                data=pdf_bytes,
-                file_name="تقرير_تحليل_نتائج_الرياضيات.pdf",
-                mime="application/pdf",
+                "تحميل تقرير Excel التفصيلي",
+                data=report_bytes,
+                file_name="تقرير_تحليل_نتائج_الرياضيات.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 use_container_width=True,
+                type="primary",
             )
-        except Exception:
-            st.error("تعذر إنشاء ملف PDF. أعد المحاولة بعد تحديث الصفحة، ويمكنك تحميل تقرير Excel مؤقتًا.")
-        st.download_button(
-            "تحميل التقرير التفصيلي (Excel)",
-            data=report_bytes,
-            file_name="تقرير_تحليل_نتائج_الرياضيات.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
-        )
 
     except ValueError as error:
         st.error(str(error))
 else:
-    st.info("اختر البيانات التجريبية أو ارفع ملف الاختبار القبلي للبدء.")
+    st.info("ابدأ باختيار طريقة إدخال النتائج: الصق درجات نور، أو ارفع ملف Excel/CSV، أو جرّب البيانات التجريبية. ستظهر الرسوم والتحليلات وأزرار تنزيل Excel وPDF بعد اكتمال التحليل.")
 
 with st.expander("طريقة تجهيز الملف قبل الرفع — اضغط للعرض", expanded=True):
     st.markdown(
