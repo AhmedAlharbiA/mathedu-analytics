@@ -1,25 +1,34 @@
 import pandas as pd
 
 REQUIRED_COLUMNS = ["student", "skill", "score"]
+COLUMN_ALIASES = {
+    "الطالب": "student", "اسم الطالب": "student", "رمز الطالب": "student",
+    "المهارة": "skill", "المهارة التعليمية": "skill",
+    "الدرجة": "score", "الدرجة من 100": "score",
+}
 
 
 def validate_data(df):
-    """Validate and normalize student assessment records."""
-    missing = [col for col in REQUIRED_COLUMNS if col not in df.columns]
+    """Validate and normalize Arabic or English student assessment records."""
+    result = df.copy()
+    result.columns = [
+        COLUMN_ALIASES.get(str(column).strip(), str(column).strip().lower())
+        for column in result.columns
+    ]
+    missing = [col for col in REQUIRED_COLUMNS if col not in result.columns]
     if missing:
-        raise ValueError(f"الأعمدة المطلوبة غير موجودة: {', '.join(missing)}")
-    if df.empty:
+        raise ValueError(
+            "الأعمدة المطلوبة غير موجودة. استخدم: الطالب، المهارة، الدرجة. "
+            "ويمكن استخدام student وskill وscore."
+        )
+    if result.empty:
         raise ValueError("الملف لا يحتوي على بيانات.")
-
-    result = df[REQUIRED_COLUMNS].copy()
+    result = result[REQUIRED_COLUMNS].copy()
     result["student"] = result["student"].astype("string").str.strip()
     result["skill"] = result["skill"].astype("string").str.strip()
     result["score"] = pd.to_numeric(result["score"], errors="coerce")
     result = result.dropna(subset=["student", "skill", "score"])
-    result = result[
-        result["student"].ne("") & result["skill"].ne("")
-    ]
-
+    result = result[result["student"].ne("") & result["skill"].ne("")]
     if result.empty:
         raise ValueError("لا توجد سجلات صالحة بعد استبعاد القيم الفارغة.")
     if not result["score"].between(0, 100).all():
@@ -34,9 +43,7 @@ def calculate_summary(df, proficiency_threshold=60):
         "total_skills": int(df["skill"].nunique()),
         "total_records": int(len(df)),
         "average_score": round(float(df["score"].mean()), 2),
-        "proficiency_rate": round(
-            float((df["score"] >= proficiency_threshold).mean() * 100), 2
-        ),
+        "proficiency_rate": round(float((df["score"] >= proficiency_threshold).mean() * 100), 2),
     }
 
 
@@ -53,9 +60,7 @@ def skill_analysis(df, proficiency_threshold=60):
         .reset_index()
     )
     result["status"] = result["average_score"].apply(
-        lambda score: "متقنة" if score >= proficiency_threshold
-        else "تحتاج إلى تحسين" if score < proficiency_threshold
-        else "متوسطة"
+        lambda score: "متقنة" if score >= proficiency_threshold else "تحتاج إلى تحسين"
     )
     return result.sort_values("average_score", ascending=True).reset_index(drop=True)
 
