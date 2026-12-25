@@ -18,9 +18,13 @@ else:
             "valid_records": int(len(parsed)),
             "students_with_names": int(parsed["student"].nunique()),
             "rows_without_student": 0,
+            "rows_without_skill": 0,
             "invalid_scores": 0,
             "blank_scores": 0,
+            "skipped_records": 0,
             "detected_columns": list(parsed.columns),
+            "excluded_columns": [],
+            "has_warnings": False,
         }
 
 from math_analytics import (
@@ -538,20 +542,34 @@ elif source == "نسخ ولصق من نور":
     import_report = st.session_state.get("noor_import_report")
     if candidate is not None and import_report is not None:
         st.markdown("#### نتيجة فحص الاستيراد")
+        # Normalize audit fields so the UI remains compatible with cached/older parser results.
+        audit = {
+            "source_rows": import_report.get("source_rows", len(candidate)),
+            "students_with_names": import_report.get("students_with_names", candidate["student"].nunique()),
+            "valid_records": import_report.get("valid_records", len(candidate)),
+            "skipped_records": import_report.get("skipped_records", 0),
+            "detected_columns": import_report.get("detected_columns", list(candidate.columns)),
+            "excluded_columns": import_report.get("excluded_columns", []),
+            "has_warnings": import_report.get("has_warnings", False),
+            "blank_scores": import_report.get("blank_scores", 0),
+            "invalid_scores": import_report.get("invalid_scores", 0),
+            "rows_without_student": import_report.get("rows_without_student", 0),
+            "rows_without_skill": import_report.get("rows_without_skill", 0),
+        }
         audit_cols = st.columns(4)
-        audit_cols[0].metric("صفوف المصدر", import_report["source_rows"])
-        audit_cols[1].metric("الطلاب المتعرف عليهم", import_report["students_with_names"])
-        audit_cols[2].metric("السجلات الصالحة", import_report["valid_records"])
-        audit_cols[3].metric("السجلات المستبعدة", import_report["skipped_records"])
+        audit_cols[0].metric("صفوف المصدر", audit["source_rows"])
+        audit_cols[1].metric("الطلاب المتعرف عليهم", audit["students_with_names"])
+        audit_cols[2].metric("السجلات الصالحة", audit["valid_records"])
+        audit_cols[3].metric("السجلات المستبعدة", audit["skipped_records"])
 
-        st.caption("الأعمدة التي تعرفت عليها المنصة: " + "، ".join(import_report["detected_columns"]))
-        if import_report["has_warnings"]:
+        st.caption("الأعمدة التي تعرفت عليها المنصة: " + "، ".join(audit["detected_columns"]))
+        if audit["has_warnings"]:
             st.warning(
                 "توجد بيانات لم تدخل في التحليل. "
-                f"خانات فارغة: {import_report['blank_scores']}، "
-                f"درجات غير رقمية: {import_report['invalid_scores']}، "
-                f"أسماء طلاب ناقصة: {import_report['rows_without_student']}، "
-                f"مهارات ناقصة: {import_report['rows_without_skill']}. "
+                f"خانات فارغة: {audit['blank_scores']}، "
+                f"درجات غير رقمية: {audit['invalid_scores']}، "
+                f"أسماء طلاب ناقصة: {audit['rows_without_student']}، "
+                f"مهارات ناقصة: {audit['rows_without_skill']}. "
                 "راجع المعاينة قبل الاعتماد."
             )
         else:
@@ -559,9 +577,9 @@ elif source == "نسخ ولصق من نور":
 
         with st.expander("تفاصيل فحص البيانات والأعمدة المستبعدة"):
             st.write({
-                "الأعمدة المكتشفة": import_report["detected_columns"],
-                "الأعمدة المستبعدة من التحليل": import_report["excluded_columns"],
-                "عدد السجلات المستبعدة": import_report["skipped_records"],
+                "الأعمدة المكتشفة": audit["detected_columns"],
+                "الأعمدة المستبعدة من التحليل": audit["excluded_columns"],
+                "عدد السجلات المستبعدة": audit["skipped_records"],
             })
 
         st.caption("معاينة البيانات بعد توحيدها إلى: الطالب، المهارة، الدرجة من 100.")
