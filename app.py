@@ -288,10 +288,10 @@ def translate_skill_name(value):
     raw = str(value).strip()
     key = raw.casefold().replace("_", " ").replace("-", " ")
     translations = {
-        "addition": "الجمع", "add": "الجمع", "adding": "الجمع",
-        "subtraction": "الطرح", "subtract": "الطرح",
-        "multiplication": "الضرب", "multiply": "الضرب",
-        "division": "القسمة", "divide": "القسمة",
+        "addition": "الجمع", "add": "الجمع", "adding": "الجمع", "addition facts": "حقائق الجمع",
+        "subtraction": "الطرح", "subtract": "الطرح", "subtraction facts": "حقائق الطرح",
+        "multiplication": "الضرب", "multiply": "الضرب", "multiplication facts": "حقائق الضرب",
+        "division": "القسمة", "divide": "القسمة", "division facts": "حقائق القسمة",
         "fractions": "الكسور", "fraction": "الكسور",
         "decimals": "الأعداد العشرية", "decimal": "الأعداد العشرية",
         "measurement": "القياس", "geometry": "الهندسة", "shapes": "الأشكال الهندسية",
@@ -302,8 +302,37 @@ def translate_skill_name(value):
         "time": "الوقت", "money": "النقود", "area": "المساحة",
         "perimeter": "المحيط", "volume": "الحجم", "angles": "الزوايا",
         "rounding": "التقريب", "comparison": "المقارنة", "ordering": "ترتيب الأعداد",
+        "integers": "الأعداد الصحيحة", "whole numbers": "الأعداد الكلية",
+        "decimals operations": "العمليات على الأعداد العشرية",
+        "coordinate plane": "المستوى الإحداثي", "coordinates": "الإحداثيات",
+        "units": "وحدات القياس", "fractions operations": "العمليات على الكسور",
     }
-    return translations.get(key, raw)
+    if key in translations:
+        return translations[key]
+    # Also recognize longer labels such as "Addition within 100" or "Basic multiplication".
+    keyword_groups = [
+        (("addition", "add "), "الجمع"),
+        (("subtraction", "subtract"), "الطرح"),
+        (("multiplication", "multiply"), "الضرب"),
+        (("division", "divide"), "القسمة"),
+        (("fraction",), "الكسور"),
+        (("decimal",), "الأعداد العشرية"),
+        (("measurement", "measuring"), "القياس"),
+        (("geometry", "geometric", "shape"), "الهندسة والأشكال"),
+        (("place value",), "القيمة المنزلية"),
+        (("word problem", "problem solving"), "حل المسائل اللفظية"),
+        (("statistics",), "الإحصاء"),
+        (("probability",), "الاحتمال"),
+        (("area",), "المساحة"),
+        (("perimeter",), "المحيط"),
+        (("volume",), "الحجم"),
+        (("angle",), "الزوايا"),
+        (("round",), "التقريب"),
+    ]
+    for keywords, arabic_label in keyword_groups:
+        if any(word in key for word in keywords):
+            return arabic_label
+    return raw
 
 
 def localize_report_frame(frame):
