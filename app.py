@@ -70,6 +70,160 @@ def build_excel_report(summary, skills, students, treatment, individual, compari
     return output.getvalue()
 
 
+
+@st.cache_resource
+def load_arabic_pdf_font():
+    import requests
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    font_path = "/tmp/NotoSansArabic.ttf"
+    font_url = "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansarabic/NotoSansArabic%5Bwght%5D.ttf"
+    response = requests.get(font_url, timeout=20)
+    response.raise_for_status()
+    with open(font_path, "wb") as font_file:
+        font_file.write(response.content)
+    pdfmetrics.registerFont(TTFont("NotoArabic", font_path))
+    return "NotoArabic"
+
+
+def _pdf_rtl(value):
+    import html
+    import arabic_reshaper
+    from bidi.algorithm import get_display
+    text = html.escape(str(value if value is not None else ""))
+    return get_display(arabic_reshaper.reshape(text))
+
+
+def _pdf_table(dataframe, styles, max_rows=250):
+    from reportlab.platypus import Table, TableStyle, Paragraph
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_RIGHT
+    from reportlab.lib.units import mm
+    from reportlab.lib.styles import ParagraphStyle
+    if dataframe is None or dataframe.empty:
+        return [Paragraph(_pdf_rtl("لا توجد بيانات في هذا القسم."), styles["body"])]
+    view = dataframe.head(max_rows).copy()
+    headers = list(view.columns)[::-1]
+    rows = [[Paragraph(_pdf_rtl(h), styles["table_header"]) for h in headers]]
+    for _, record in view.iterrows():
+        rows.append([Paragraph(_pdf_rtl(record[h]), styles["table_cell"]) for h in headers])
+    widths = [175 * mm / max(len(headers), 1)] * len(headers)
+    table = Table(rows, colWidths=widths, repeatRows=1, hAlign="RIGHT")
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#081D3A")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#D8DDE5")),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F5F7FA")]),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+    ]))
+    result = [table]
+    if len(dataframe) > max_rows:
+        result.append(Paragraph(_pdf_rtl(f"ملاحظة: عُرض أول {max_rows} صفًا من أصل {len(dataframe)}."), styles["small"]))
+    return result
+
+
+def build_pdf_report(summary, skills, students, treatment, individual, comparison,
+                     threshold, school_name, teacher_name, class_name):
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_RIGHT, TA_CENTER
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
+    font_name = load_arabic_pdf_font()
+    output = BytesIO()
+    doc = SimpleDocTemplate(
+        output, pagesize=landscape(A4), rightMargin=16*mm, leftMargin=16*mm,
+        topMargin=17*mm, bottomMargin=17*mm, title="تقرير تحليل نتائج الرياضيات",
+        author=teacher_name or "MathEdu Analytics",
+    )
+    base = getSampleStyleSheet()
+    styles = {
+        "title": ParagraphStyle("ArabicTitle", parent=base["Title"], fontName=font_name,
+                                fontSize=20, leading=28, alignment=TA_CENTER,
+                                textColor=colors.HexColor("#081D3A"), spaceAfter=8),
+        "subtitle": ParagraphStyle("ArabicSubtitle", parent=base["Normal"], fontName=font_name,
+                                   fontSize=10, leading=16, alignment=TA_CENTER,
+                                   textColor=colors.HexColor("#6B7280"), spaceAfter=12),
+        "heading": ParagraphStyle("ArabicHeading", parent=base["Heading2"], fontName=font_name,
+                                  fontSize=13, leading=19, alignment=TA_RIGHT,
+                                  textColor=colors.HexColor("#081D3A"), spaceBefore=12, spaceAfter=7),
+        "body": ParagraphStyle("ArabicBody", parent=base["Normal"], fontName=font_name,
+                               fontSize=10, leading=16, alignment=TA_RIGHT),
+        "table_header": ParagraphStyle("ArabicTableHeader", parent=base["Normal"], fontName=font_name,
+                                       fontSize=8, leading=11, alignment=TA_RIGHT,
+                                       textColor=colors.white),
+        "table_cell": ParagraphStyle("ArabicTableCell", parent=base["Normal"], fontName=font_name,
+                                     fontSize=7.5, leading=10, alignment=TA_RIGHT),
+        "small": ParagraphStyle("ArabicSmall", parent=base["Normal"], fontName=font_name,
+                                fontSize=8, leading=12, alignment=TA_RIGHT),
+    }
+    story = [
+        Paragraph(_pdf_rtl("تقرير تحليل نتائج الرياضيات"), styles["title"]),
+        Paragraph(_pdf_rtl("MathEdu Analytics | تقرير تعليمي وتحليلي"), styles["subtitle"]),
+    ]
+    metadata = [
+        [_pdf_rtl("المدرسة"), _pdf_rtl(school_name or "—"),
+         _pdf_rtl("المعلم"), _pdf_rtl(teacher_name or "—")],
+        [_pdf_rtl("الصف / الفصل"), _pdf_rtl(class_name or "—"),
+         _pdf_rtl("حد الإتقان"), _pdf_rtl(f"{threshold}%")],
+    ]
+    meta_table = Table(metadata, colWidths=[28*mm, 78*mm, 25*mm, 78*mm])
+    meta_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F3F5F8")),
+        ("TEXTCOLOR", (0, 0), (-1, -1), colors.HexColor("#081D3A")),
+        ("FONTNAME", (0, 0), (-1, -1), font_name),
+        ("FONTSIZE", (0, 0), (-1, -1), 9),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#D8DDE5")),
+        ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("PADDING", (0, 0), (-1, -1), 7),
+    ]))
+    story += [meta_table, Spacer(1, 8*mm), Paragraph(_pdf_rtl("ملخص الأداء"), styles["heading"])]
+    summary_rows = [
+        [_pdf_rtl("عدد الطلاب"), str(summary["total_students"]),
+         _pdf_rtl("عدد المهارات"), str(summary["total_skills"])],
+        [_pdf_rtl("متوسط الدرجات"), f'{summary["average_score"]}%',
+         _pdf_rtl("نسبة الإتقان"), f'{summary["proficiency_rate"]}%'],
+        [_pdf_rtl("عدد السجلات"), str(summary["total_records"]),
+         _pdf_rtl("حد الإتقان"), f"{threshold}%"],
+    ]
+    summary_table = Table(summary_rows, colWidths=[42*mm, 35*mm, 42*mm, 35*mm])
+    summary_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#D8DDE5")),
+        ("FONTNAME", (0, 0), (-1, -1), font_name),
+        ("FONTSIZE", (0, 0), (-1, -1), 9),
+        ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
+        ("PADDING", (0, 0), (-1, -1), 7),
+    ]))
+    story += [summary_table, Paragraph(_pdf_rtl("تحليل المهارات"), styles["heading"])]
+    story += _pdf_table(skills, styles)
+    story += [Paragraph(_pdf_rtl("أداء الطلاب"), styles["heading"])]
+    story += _pdf_table(students, styles)
+    story += [Paragraph(_pdf_rtl("الخطة العلاجية على مستوى المهارة"), styles["heading"])]
+    story += _pdf_table(treatment, styles)
+    story += [Paragraph(_pdf_rtl("الخطط العلاجية الفردية"), styles["heading"])]
+    story += _pdf_table(individual, styles)
+    if comparison is not None and not comparison.empty:
+        story += [Paragraph(_pdf_rtl("قياس أثر التدخل العلاجي"), styles["heading"])]
+        story += _pdf_table(comparison, styles)
+    def add_page_number(canvas, document):
+        canvas.saveState()
+        canvas.setFont(font_name, 8)
+        canvas.setFillColor(colors.HexColor("#6B7280"))
+        canvas.drawRightString(landscape(A4)[0] - 16*mm, 9*mm,
+                               _pdf_rtl(f"صفحة {document.page}"))
+        canvas.restoreState()
+    doc.build(story, onFirstPage=add_page_number, onLaterPages=add_page_number)
+    output.seek(0)
+    return output.getvalue()
+
+
 def read_assessment(uploaded_file):
     if uploaded_file.name.lower().endswith(".xlsx"):
         return pd.read_excel(uploaded_file)
@@ -124,6 +278,11 @@ with st.sidebar:
     st.header("إعدادات التحليل")
     threshold = st.slider("حد الإتقان (%)", min_value=1, max_value=100, value=60)
     source = st.radio("مصدر البيانات", ["بيانات تجريبية", "رفع ملف CSV أو Excel"])
+    st.divider()
+    st.subheader("بيانات التقرير")
+    school_name = st.text_input("اسم المدرسة", placeholder="اكتب اسم المدرسة")
+    teacher_name = st.text_input("اسم المعلم", placeholder="اكتب اسم المعلم")
+    class_name = st.text_input("الصف / الفصل", placeholder="مثال: الثالث الابتدائي - 3/أ")
 
 data = None
 if source == "بيانات تجريبية":
@@ -325,6 +484,20 @@ if data is not None:
             comparison_display,
             threshold,
         )
+        try:
+            pdf_bytes = build_pdf_report(
+                summary, skills_display, student_display, treatment, individual_df,
+                comparison_display, threshold, school_name, teacher_name, class_name,
+            )
+            st.download_button(
+                "تحميل التقرير الرسمي بصيغة PDF",
+                data=pdf_bytes,
+                file_name="تقرير_تحليل_نتائج_الرياضيات.pdf",
+                mime="application/pdf",
+                use_container_width=True,
+            )
+        except Exception as pdf_error:
+            st.warning("تعذر إنشاء PDF حاليًا. يمكنك تحميل تقرير Excel، وتأكد من اتصال الخادم بمصدر الخط العربي.")
         st.download_button(
             "تحميل التقرير الشامل بصيغة Excel",
             data=report_bytes,
