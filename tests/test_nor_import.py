@@ -38,7 +38,7 @@ def test_parse_arabic_indic_digits():
 def test_import_report_flags_blank_and_non_numeric_scores():
     from nor_import import parse_nor_paste_with_report
 
-    raw = "اسم الطالب\\tالدرجة\\nطالب ١\\t18\\nطالب ٢\\t\\nطالب ٣\\tغير متاح"
+    raw = "اسم الطالب\tالدرجة\nطالب ١\t18\nطالب ٢\t\nطالب ٣\tغير متاح"
     result, report = parse_nor_paste_with_report(raw, max_score=20)
 
     assert result["student"].tolist() == ["طالب ١"]
@@ -50,9 +50,9 @@ def test_import_report_flags_blank_and_non_numeric_scores():
 
 def test_wide_import_ignores_overall_total_when_skill_columns_exist():
     raw = (
-        "اسم الطالب\\tالجمع\\tالطرح\\tالمجموع\\n"
-        "طالب ١\\t8\\t6\\t14\\n"
-        "طالب ٢\\t5\\t9\\t14"
+        "اسم الطالب\tالجمع\tالطرح\tالمجموع\n"
+        "طالب ١\t8\t6\t14\n"
+        "طالب ٢\t5\t9\t14"
     )
     result = parse_nor_paste(raw, max_score=10)
 
