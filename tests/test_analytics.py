@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from analytics import (
+from math_analytics import (
     validate_data,
     calculate_summary,
     skill_analysis,
