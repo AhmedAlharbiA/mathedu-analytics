@@ -27,7 +27,7 @@ def parse_nor_paste_with_report(raw_text, default_skill="الاختبار الع
     if max_score <= 0:
         raise ValueError("الدرجة العظمى يجب أن تكون أكبر من صفر.")
     try:
-        frame = pd.read_csv(StringIO(raw_text.strip()), sep="\\t", dtype="string", keep_default_na=False, engine="python")
+        frame = pd.read_csv(StringIO(raw_text.strip()), sep="\t", dtype="string", keep_default_na=False, engine="python")
         if frame.shape[1] == 1:
             frame = pd.read_csv(StringIO(raw_text.strip()), sep=None, dtype="string", keep_default_na=False, engine="python")
     except Exception as exc:
