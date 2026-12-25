@@ -15,24 +15,56 @@ st.set_page_config(page_title="منصة تحليل نتائج الرياضيات
 
 st.markdown("""
 <style>
+:root {
+    --navy: #081D3A;
+    --gold: #B99A62;
+    --ink: #1F2937;
+    --muted: #64748B;
+    --line: #E2E8F0;
+}
 html, body, [data-testid="stAppViewContainer"] {
     font-family: "Noto Sans Arabic", "Noto Naskh Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+    color: var(--ink);
 }
 [data-testid="stMarkdownContainer"], [data-testid="stTitle"],
 [data-testid="stHeader"], [data-testid="stSubheader"],
 [data-testid="stCaptionContainer"], [data-testid="stWidgetLabel"],
 [data-testid="stAlert"], [data-testid="stExpander"] summary,
-[data-testid="stMetricLabel"], [data-testid="stMetricValue"] {
+[data-testid="stMetricLabel"], [data-testid="stMetricValue"],
+[data-testid="stFileUploader"], [data-testid="stRadio"],
+[data-testid="stSelectbox"], [data-testid="stSlider"] {
     direction: rtl;
     text-align: right;
     unicode-bidi: plaintext;
+}
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stMarkdownContainer"] li,
+[data-testid="stWidgetLabel"] p {
+    font-size: 1.02rem;
+    line-height: 1.85;
+}
+[data-testid="stTitle"] h1 { font-size: 2.05rem; font-weight: 800; color: var(--navy); }
+[data-testid="stSubheader"] h2, [data-testid="stSubheader"] h3 {
+    font-size: 1.35rem; font-weight: 750; color: var(--navy);
+}
+[data-testid="stMetric"] {
+    background: #F7F9FC; border: 1px solid var(--line);
+    border-radius: 14px; padding: 14px 16px;
+}
+[data-testid="stMetricLabel"] { font-size: 0.95rem; }
+[data-testid="stMetricValue"] { font-size: 1.8rem; font-weight: 800; }
+[data-testid="stSidebar"] {
+    background: #F7F9FC;
 }
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
 [data-testid="stSidebar"] [data-testid="stWidgetLabel"] {
-    direction: rtl;
-    text-align: right;
-    unicode-bidi: plaintext;
+    direction: rtl; text-align: right; unicode-bidi: plaintext;
 }
+.stButton button, .stDownloadButton button {
+    border-radius: 10px; min-height: 2.8rem; font-weight: 700;
+}
+[data-testid="stDataFrame"] { border: 1px solid var(--line); border-radius: 12px; }
+div[data-testid="stFileUploader"] section { border-radius: 12px; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -88,13 +120,23 @@ def load_arabic_pdf_font():
 
 def _pdf_rtl(value):
     import html
+    import re
+    import unicodedata
     import arabic_reshaper
     from bidi.algorithm import get_display
-    text = html.escape(str(value if value is not None else ""))
-    return get_display(arabic_reshaper.reshape(text))
+
+    text = unicodedata.normalize("NFC", str(value if value is not None else ""))
+    text = text.replace("\\u200f", "").replace("\\u200e", "").replace("\\u202a", "").replace("\\u202c", "")
+    text = re.sub(r"[ \\t]+", " ", text).strip()
+    # Remove sentence-ending dots from Arabic report cells to avoid isolated punctuation at line edges.
+    text = re.sub(r"\\s*[.،؛]+\\s*$", "", text)
+    if not re.search(r"[\\u0600-\\u06FF]", text):
+        return html.escape(text)
+    shaped = arabic_reshaper.reshape(text)
+    return get_display(shaped, base_dir="R")
 
 
-def _pdf_table(dataframe, styles, max_rows=250):
+def _pdf_table(dataframe, styles, max_rows=250, available_width=265):
     from reportlab.platypus import Table, TableStyle, Paragraph
     from reportlab.lib import colors
     from reportlab.lib.enums import TA_RIGHT
@@ -107,7 +149,7 @@ def _pdf_table(dataframe, styles, max_rows=250):
     rows = [[Paragraph(_pdf_rtl(h), styles["table_header"]) for h in headers]]
     for _, record in view.iterrows():
         rows.append([Paragraph(_pdf_rtl(record[h]), styles["table_cell"]) for h in headers])
-    widths = [175 * mm / max(len(headers), 1)] * len(headers)
+    widths = [available_width * mm / max(len(headers), 1)] * len(headers)
     table = Table(rows, colWidths=widths, repeatRows=1, hAlign="RIGHT")
     table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#081D3A")),
@@ -138,29 +180,29 @@ def build_pdf_report(summary, skills, students, treatment, individual, compariso
     output = BytesIO()
     doc = SimpleDocTemplate(
         output, pagesize=landscape(A4), rightMargin=16*mm, leftMargin=16*mm,
-        topMargin=17*mm, bottomMargin=17*mm, title="تقرير تحليل نتائج الرياضيات",
+        topMargin=15*mm, bottomMargin=15*mm, title="تقرير تحليل نتائج الرياضيات",
         author=teacher_name or "MathEdu Analytics",
     )
     base = getSampleStyleSheet()
     styles = {
         "title": ParagraphStyle("ArabicTitle", parent=base["Title"], fontName=font_name,
-                                fontSize=20, leading=28, alignment=TA_CENTER,
+                                fontSize=24, leading=32, alignment=TA_CENTER,
                                 textColor=colors.HexColor("#081D3A"), spaceAfter=8),
         "subtitle": ParagraphStyle("ArabicSubtitle", parent=base["Normal"], fontName=font_name,
-                                   fontSize=10, leading=16, alignment=TA_CENTER,
+                                   fontSize=12, leading=19, alignment=TA_CENTER,
                                    textColor=colors.HexColor("#6B7280"), spaceAfter=12),
         "heading": ParagraphStyle("ArabicHeading", parent=base["Heading2"], fontName=font_name,
-                                  fontSize=13, leading=19, alignment=TA_RIGHT,
+                                  fontSize=16, leading=23, alignment=TA_RIGHT,
                                   textColor=colors.HexColor("#081D3A"), spaceBefore=12, spaceAfter=7),
         "body": ParagraphStyle("ArabicBody", parent=base["Normal"], fontName=font_name,
-                               fontSize=10, leading=16, alignment=TA_RIGHT),
+                               fontSize=12, leading=19, alignment=TA_RIGHT),
         "table_header": ParagraphStyle("ArabicTableHeader", parent=base["Normal"], fontName=font_name,
-                                       fontSize=8, leading=11, alignment=TA_RIGHT,
+                                       fontSize=10, leading=14, alignment=TA_RIGHT,
                                        textColor=colors.white),
         "table_cell": ParagraphStyle("ArabicTableCell", parent=base["Normal"], fontName=font_name,
-                                     fontSize=7.5, leading=10, alignment=TA_RIGHT),
+                                     fontSize=9.5, leading=14, alignment=TA_RIGHT),
         "small": ParagraphStyle("ArabicSmall", parent=base["Normal"], fontName=font_name,
-                                fontSize=8, leading=12, alignment=TA_RIGHT),
+                                fontSize=10, leading=15, alignment=TA_RIGHT),
     }
     story = [
         Paragraph(_pdf_rtl("تقرير تحليل نتائج الرياضيات"), styles["title"]),
@@ -202,21 +244,21 @@ def build_pdf_report(summary, skills, students, treatment, individual, compariso
         ("PADDING", (0, 0), (-1, -1), 7),
     ]))
     story += [summary_table, Paragraph(_pdf_rtl("تحليل المهارات"), styles["heading"])]
-    story += _pdf_table(skills, styles)
+    story += _pdf_table(skills, styles, available_width=content_width / mm)
     story += [Paragraph(_pdf_rtl("أداء الطلاب"), styles["heading"])]
-    story += _pdf_table(students, styles)
+    story += _pdf_table(students, styles, available_width=content_width / mm)
     story += [Paragraph(_pdf_rtl("الخطة العلاجية على مستوى المهارة"), styles["heading"])]
-    story += _pdf_table(treatment, styles)
+    story += _pdf_table(treatment, styles, available_width=content_width / mm)
     story += [Paragraph(_pdf_rtl("الخطط العلاجية الفردية"), styles["heading"])]
-    story += _pdf_table(individual, styles)
+    story += _pdf_table(individual, styles, available_width=content_width / mm)
     if comparison is not None and not comparison.empty:
         story += [Paragraph(_pdf_rtl("قياس أثر التدخل العلاجي"), styles["heading"])]
-        story += _pdf_table(comparison, styles)
+        story += _pdf_table(comparison, styles, available_width=content_width / mm)
     def add_page_number(canvas, document):
         canvas.saveState()
         canvas.setFont(font_name, 8)
         canvas.setFillColor(colors.HexColor("#6B7280"))
-        canvas.drawRightString(landscape(A4)[0] - 16*mm, 9*mm,
+        canvas.drawRightString(landscape(A4)[0] - 14*mm, 9*mm,
                                _pdf_rtl(f"صفحة {document.page}"))
         canvas.restoreState()
     doc.build(story, onFirstPage=add_page_number, onLaterPages=add_page_number)
@@ -270,32 +312,47 @@ def arabic_skill_advice(skill, score):
     }
 
 
-st.title("📊 منصة تحليل نتائج الرياضيات")
-st.caption("MathEdu Analytics | التحليل والتدخل العلاجي وقياس الأثر")
-st.write("حلّل نتائج طلابك، وشخّص احتياجات كل طالب، وتابع أثر التدخل العلاجي.")
+st.title("منصة تحليل نتائج الرياضيات")
+st.markdown(
+    """
+    **أداة عملية للمعلمين والمعلمات لتحليل نتائج الطلاب وتحويلها إلى خطوات تعليمية واضحة.**
+
+    <div style="background:#F4F7FB;border:1px solid #DCE5EF;border-right:5px solid #B99A62;border-radius:14px;padding:18px 20px;margin:12px 0 20px 0;direction:rtl;text-align:right">
+      <div style="font-size:1.08rem;font-weight:800;color:#081D3A;margin-bottom:8px">كيف تبدأ؟</div>
+      <div style="font-size:1rem;line-height:2;color:#334155">
+        <b>١. أدخل النتائج:</b> ارفع ملف Excel أو CSV يحتوي على الطالب والمهارة والدرجة.<br>
+        <b>٢. اقرأ التشخيص:</b> تعرّف على المهارات التي تحتاج إلى دعم والطلاب الذين يحتاجون إلى متابعة.<br>
+        <b>٣. نفّذ الخطة:</b> استخدم المقترحات وعدّلها بما يناسب مستوى طلابك.<br>
+        <b>٤. قِس الأثر:</b> ارفع الاختبار البعدي لمعرفة مقدار التحسن.
+      </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+st.caption("المنصة أداة مساندة لاتخاذ القرار التعليمي، وليست بديلًا عن حكم المعلم وملاحظته لأداء الطالب.")
 
 with st.sidebar:
-    st.header("إعدادات التحليل")
-    threshold = st.slider("حد الإتقان (%)", min_value=1, max_value=100, value=60)
-    source = st.radio("مصدر البيانات", ["بيانات تجريبية", "رفع ملف CSV أو Excel"])
+    st.header("١. إعداد التحليل")
+    threshold = st.slider("درجة الإتقان المطلوبة", min_value=1, max_value=100, value=60, help="أي طالب أو مهارة تقل نتيجته عن هذه الدرجة سيظهر ضمن أولويات المتابعة.")
+    source = st.radio("اختر مصدر النتائج", ["بيانات تجريبية للتجربة", "رفع ملف نتائج الطلاب"], help="يمكنك تجربة المنصة أولًا قبل إدخال بيانات فصلك.")
     st.divider()
-    st.subheader("بيانات التقرير")
-    school_name = st.text_input("اسم المدرسة", placeholder="اكتب اسم المدرسة")
-    teacher_name = st.text_input("اسم المعلم", placeholder="اكتب اسم المعلم")
-    class_name = st.text_input("الصف / الفصل", placeholder="مثال: الثالث الابتدائي - 3/أ")
+    st.subheader("٢. بيانات التقرير")
+    school_name = st.text_input("اسم المدرسة (اختياري)", placeholder="مثال: مدرسة ...")
+    teacher_name = st.text_input("اسم المعلم أو المعلمة (اختياري)", placeholder="اكتب الاسم")
+    class_name = st.text_input("الصف والفصل (اختياري)", placeholder="مثال: الثالث الابتدائي - أ")
 
 data = None
-if source == "بيانات تجريبية":
+if source == "بيانات تجريبية للتجربة":
     try:
         data = pd.read_csv("sample_data/demo_results.csv")
-        st.info("تعرض المنصة بيانات تجريبية. ارفع ملف فصلك لتحليل نتائجك الفعلية.")
+        st.info("أنت الآن في وضع التجربة. اختر «رفع ملف نتائج الطلاب» من القائمة الجانبية لتحليل بيانات فصلك.")
     except FileNotFoundError:
         st.error("تعذر العثور على ملف البيانات التجريبية.")
 else:
     uploaded_file = st.file_uploader(
-        "ارفع نتائج الاختبار القبلي",
+        "٣. ارفع ملف نتائج الاختبار",
         type=["csv", "xlsx"],
-        help="الأعمدة المطلوبة: الطالب، المهارة، الدرجة. ويمكن استخدام student وskill وscore.",
+        help="يجب أن يحتوي الملف على ثلاثة أعمدة: الطالب، المهارة، الدرجة. الدرجات من 0 إلى 100. يمكنك تحميل القالب من أسفل الصفحة.",
         key="before_upload",
     )
     if uploaded_file is not None:
@@ -311,7 +368,7 @@ if data is not None:
         skills = skill_analysis(data, threshold)
         students = student_analysis(data, threshold)
 
-        st.success("تم تحليل البيانات بنجاح.")
+        st.success("اكتمل التحليل. انتقل بين الأقسام أدناه لمراجعة النتائج والخطط والتقارير.")
         c1, c2, c3, c4, c5 = st.columns(5)
         c1.metric("عدد الطلاب", summary["total_students"])
         c2.metric("عدد المهارات", summary["total_skills"])
@@ -348,7 +405,7 @@ if data is not None:
         individual_df = pd.DataFrame()
         comparison_display = None
 
-        st.subheader("المهارات ذات الأولوية")
+        st.subheader("أولًا: ما المهارات التي تحتاج إلى دعم؟")
         weak_skills = skills[skills["average_score"] < threshold].copy()
         if weak_skills.empty:
             st.success("جميع المهارات وصلت إلى حد الإتقان المحدد.")
@@ -361,7 +418,7 @@ if data is not None:
             })
             st.dataframe(weak_display, use_container_width=True, hide_index=True)
 
-            st.subheader("الخطة العلاجية على مستوى المهارة")
+            st.subheader("خطة مقترحة لدعم كل مهارة")
             plans = []
             for _, row in weak_skills.iterrows():
                 plan = {"المهارة": row["skill"], "متوسط الدرجة": row["average_score"]}
@@ -378,7 +435,7 @@ if data is not None:
                 use_container_width=True,
             )
 
-        st.subheader("الخطة العلاجية الفردية لكل طالب")
+        st.subheader("ثانيًا: من الطلاب الذين يحتاجون إلى متابعة فردية؟")
         individual_plans = []
         for _, row in data.iterrows():
             if row["score"] < threshold:
@@ -404,7 +461,7 @@ if data is not None:
         else:
             st.success("لا توجد حالات فردية دون حد الإتقان في البيانات الحالية.")
 
-        st.subheader("تحليل أداء الطلاب")
+        st.subheader("ملخص أداء جميع الطلاب")
         student_display = students.rename(columns={
             "student": "رمز الطالب", "average_score": "متوسط الدرجات",
             "skills_count": "عدد المهارات", "proficiency_rate": "نسبة الإتقان",
@@ -430,10 +487,10 @@ if data is not None:
 
 
         st.divider()
-        st.subheader("قياس أثر الخطة العلاجية")
-        st.write("بعد تنفيذ التدخل، ارفع نتائج الاختبار البعدي بنفس أسماء الطلاب والمهارات لمقارنة التحسن.")
+        st.subheader("ثالثًا: متابعة التحسن بعد تنفيذ الخطة")
+        st.write("بعد تنفيذ الأنشطة العلاجية، ارفع نتائج الاختبار التالي. استخدم رموز الطلاب وأسماء المهارات نفسها التي استخدمتها في الملف الأول.")
         after_file = st.file_uploader(
-            "رفع نتائج الاختبار البعدي",
+            "ارفع نتائج الاختبار البعدي هنا",
             type=["csv", "xlsx"],
             key="after_upload",
             help="استخدم رموز الطلاب وأسماء المهارات نفسها في الاختبار القبلي.",
@@ -474,7 +531,7 @@ if data is not None:
             except Exception:
                 st.error("تعذر قراءة ملف الاختبار البعدي. تحقق من تنسيق الملف.")
         st.divider()
-        st.subheader("التقرير الشامل")
+        st.subheader("رابعًا: تحميل التقارير ومشاركتها")
         report_bytes = build_excel_report(
             summary,
             skills_display,
@@ -490,7 +547,7 @@ if data is not None:
                 comparison_display, threshold, school_name, teacher_name, class_name,
             )
             st.download_button(
-                "تحميل التقرير الرسمي بصيغة PDF",
+                "تحميل التقرير الرسمي للطباعة (PDF)",
                 data=pdf_bytes,
                 file_name="تقرير_تحليل_نتائج_الرياضيات.pdf",
                 mime="application/pdf",
@@ -499,7 +556,7 @@ if data is not None:
         except Exception as pdf_error:
             st.warning("تعذر إنشاء PDF حاليًا. يمكنك تحميل تقرير Excel، وتأكد من اتصال الخادم بمصدر الخط العربي.")
         st.download_button(
-            "تحميل التقرير الشامل بصيغة Excel",
+            "تحميل التقرير التفصيلي (Excel)",
             data=report_bytes,
             file_name="تقرير_تحليل_نتائج_الرياضيات.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -511,10 +568,10 @@ if data is not None:
 else:
     st.info("اختر البيانات التجريبية أو ارفع ملف الاختبار القبلي للبدء.")
 
-with st.expander("قالب ملف النتائج وطريقة الاستخدام"):
+with st.expander("طريقة تجهيز الملف قبل الرفع — اضغط للعرض", expanded=True):
     st.markdown(
         """
-        استخدم الأعمدة العربية التالية في ملفك:
+        جهّز ملف Excel أو CSV بصف عناوين واحد، واستخدم الأعمدة الثلاثة التالية بالضبط:
 
         | الطالب | المهارة | الدرجة |
         |---|---|---:|
@@ -522,8 +579,8 @@ with st.expander("قالب ملف النتائج وطريقة الاستخدام
         | طالب 1 | الطرح | 70 |
         | طالب 2 | الجمع | 55 |
 
-        **يمكن أيضًا استخدام أسماء الأعمدة الإنجليزية القديمة.**
-        للاختبار البعدي، استخدم رموز الطلاب وأسماء المهارات نفسها حتى تتم المقارنة بدقة.
+        **يمكن أيضًا استخدام أسماء الأعمدة الإنجليزية:** student وskill وscore.\n\n        **مهم:** أدخل درجة كل طالب في كل مهارة في صف مستقل. يجب أن تكون الدرجة رقمًا من 0 إلى 100.
+        في الاختبار البعدي استخدم رموز الطلاب وأسماء المهارات نفسها حتى تتم المقارنة بدقة.
         استخدم رمزًا للطالب بدل اسمه الكامل حفاظًا على الخصوصية.
         """
     )
@@ -533,7 +590,7 @@ with st.expander("قالب ملف النتائج وطريقة الاستخدام
         "الدرجة": [85, 70, 55],
     })
     st.download_button(
-        "تحميل قالب إدخال النتائج",
+        "تحميل قالب Excel/CSV لإدخال النتائج",
         data=template.to_csv(index=False).encode("utf-8-sig"),
         file_name="قالب_نتائج_الطلاب.csv",
         mime="text/csv",
