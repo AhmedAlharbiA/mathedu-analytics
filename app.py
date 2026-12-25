@@ -7,6 +7,7 @@ from math_analytics import (
     calculate_summary,
     skill_analysis,
     student_analysis,
+    compare_assessments,
 )
 
 st.set_page_config(page_title="منصة تحليل نتائج الرياضيات", page_icon="📊", layout="wide")
@@ -33,6 +34,12 @@ html, body, [data-testid="stAppViewContainer"] {
 }
 </style>
 """, unsafe_allow_html=True)
+
+
+def read_assessment(uploaded_file):
+    if uploaded_file.name.lower().endswith(".xlsx"):
+        return pd.read_excel(uploaded_file)
+    return pd.read_csv(uploaded_file)
 
 
 def arabic_skill_advice(skill, score):
@@ -76,8 +83,8 @@ def arabic_skill_advice(skill, score):
 
 
 st.title("📊 منصة تحليل نتائج الرياضيات")
-st.caption("MathEdu Analytics | التحليل والتدخل العلاجي")
-st.write("حلّل نتائج طلابك، وحدد المهارات ذات الأولوية، ونفّذ تدخلات علاجية قابلة للمتابعة.")
+st.caption("MathEdu Analytics | التحليل والتدخل العلاجي وقياس الأثر")
+st.write("حلّل نتائج طلابك، وشخّص احتياجات كل طالب، وتابع أثر التدخل العلاجي.")
 
 with st.sidebar:
     st.header("إعدادات التحليل")
@@ -93,16 +100,14 @@ if source == "بيانات تجريبية":
         st.error("تعذر العثور على ملف البيانات التجريبية.")
 else:
     uploaded_file = st.file_uploader(
-        "ارفع ملف نتائج الطلاب",
+        "ارفع نتائج الاختبار القبلي",
         type=["csv", "xlsx"],
         help="الأعمدة المطلوبة: الطالب، المهارة، الدرجة. ويمكن استخدام student وskill وscore.",
+        key="before_upload",
     )
     if uploaded_file is not None:
         try:
-            if uploaded_file.name.lower().endswith(".xlsx"):
-                data = pd.read_excel(uploaded_file)
-            else:
-                data = pd.read_csv(uploaded_file)
+            data = read_assessment(uploaded_file)
         except Exception:
             st.error("تعذر قراءة الملف. تأكد من سلامة الملف وأنه بصيغة CSV أو Excel.")
 
@@ -159,7 +164,7 @@ if data is not None:
             })
             st.dataframe(weak_display, use_container_width=True, hide_index=True)
 
-            st.subheader("الخطة العلاجية المقترحة")
+            st.subheader("الخطة العلاجية على مستوى المهارة")
             plans = []
             for _, row in weak_skills.iterrows():
                 plan = {"المهارة": row["skill"], "متوسط الدرجة": row["average_score"]}
@@ -168,14 +173,39 @@ if data is not None:
             treatment = pd.DataFrame(plans)
             st.caption("مقترحات أولية تُراجع وتُعدّل وفق تحليل أخطاء الطلاب واحتياجاتهم الفعلية.")
             st.dataframe(treatment, use_container_width=True, hide_index=True)
-            treatment_csv = treatment.to_csv(index=False).encode("utf-8-sig")
             st.download_button(
-                "تحميل الخطة العلاجية",
-                data=treatment_csv,
-                file_name="الخطة_العلاجية.csv",
+                "تحميل الخطة العلاجية للمهارات",
+                data=treatment.to_csv(index=False).encode("utf-8-sig"),
+                file_name="الخطة_العلاجية_للمهارات.csv",
                 mime="text/csv",
                 use_container_width=True,
             )
+
+        st.subheader("الخطة العلاجية الفردية لكل طالب")
+        individual_plans = []
+        for _, row in data.iterrows():
+            if row["score"] < threshold:
+                plan = {
+                    "رمز الطالب": row["student"],
+                    "المهارة المستهدفة": row["skill"],
+                    "الدرجة القبلية": row["score"],
+                }
+                plan.update(arabic_skill_advice(row["skill"], row["score"]))
+                individual_plans.append(plan)
+
+        if individual_plans:
+            individual_df = pd.DataFrame(individual_plans)
+            st.caption("تظهر هنا المهارات التي لم يبلغ فيها الطالب حد الإتقان، مع مقترح تدخل خاص بها.")
+            st.dataframe(individual_df, use_container_width=True, hide_index=True)
+            st.download_button(
+                "تحميل الخطط العلاجية الفردية",
+                data=individual_df.to_csv(index=False).encode("utf-8-sig"),
+                file_name="الخطط_العلاجية_الفردية.csv",
+                mime="text/csv",
+                use_container_width=True,
+            )
+        else:
+            st.success("لا توجد حالات فردية دون حد الإتقان في البيانات الحالية.")
 
         st.subheader("تحليل أداء الطلاب")
         student_display = students.rename(columns={
@@ -200,10 +230,55 @@ if data is not None:
             data=student_display.to_csv(index=False).encode("utf-8-sig"),
             file_name="تقرير_الطلاب.csv", mime="text/csv", use_container_width=True,
         )
+
+        st.divider()
+        st.subheader("قياس أثر الخطة العلاجية")
+        st.write("بعد تنفيذ التدخل، ارفع نتائج الاختبار البعدي بنفس أسماء الطلاب والمهارات لمقارنة التحسن.")
+        after_file = st.file_uploader(
+            "رفع نتائج الاختبار البعدي",
+            type=["csv", "xlsx"],
+            key="after_upload",
+            help="استخدم رموز الطلاب وأسماء المهارات نفسها في الاختبار القبلي.",
+        )
+        if after_file is not None:
+            try:
+                after_data = validate_data(read_assessment(after_file))
+                comparison = compare_assessments(data, after_data)
+                avg_before = comparison["before_score"].mean()
+                avg_after = comparison["after_score"].mean()
+                avg_gain = comparison["improvement"].mean()
+                improved = int((comparison["improvement"] > 0).sum())
+                unchanged = int((comparison["improvement"] == 0).sum())
+                declined = int((comparison["improvement"] < 0).sum())
+
+                m1, m2, m3, m4 = st.columns(4)
+                m1.metric("متوسط الاختبار القبلي", f"{avg_before:.1f}%")
+                m2.metric("متوسط الاختبار البعدي", f"{avg_after:.1f}%")
+                m3.metric("متوسط مقدار التحسن", f"{avg_gain:+.1f}")
+                m4.metric("عدد المهارات المتحسنة", improved)
+
+                st.write(f"تحسن: {improved} | دون تغير: {unchanged} | تراجع: {declined}")
+                comparison_display = comparison.rename(columns={
+                    "student": "رمز الطالب", "skill": "المهارة",
+                    "before_score": "الدرجة القبلية", "after_score": "الدرجة البعدية",
+                    "improvement": "مقدار التحسن", "status": "نتيجة المتابعة",
+                })
+                st.dataframe(comparison_display, use_container_width=True, hide_index=True)
+                st.download_button(
+                    "تحميل تقرير قياس الأثر",
+                    data=comparison_display.to_csv(index=False).encode("utf-8-sig"),
+                    file_name="تقرير_قياس_أثر_العلاج.csv",
+                    mime="text/csv",
+                    use_container_width=True,
+                )
+            except ValueError as error:
+                st.error(str(error))
+            except Exception:
+                st.error("تعذر قراءة ملف الاختبار البعدي. تحقق من تنسيق الملف.")
     except ValueError as error:
         st.error(str(error))
 else:
-    st.info("اختر البيانات التجريبية أو ارفع ملف CSV أو Excel للبدء.")
+    st.info("اختر البيانات التجريبية أو ارفع ملف الاختبار القبلي للبدء.")
 
 with st.expander("قالب ملف النتائج وطريقة الاستخدام"):
     st.markdown(
@@ -217,6 +292,7 @@ with st.expander("قالب ملف النتائج وطريقة الاستخدام
         | طالب 2 | الجمع | 55 |
 
         **يمكن أيضًا استخدام أسماء الأعمدة الإنجليزية القديمة.**
+        للاختبار البعدي، استخدم رموز الطلاب وأسماء المهارات نفسها حتى تتم المقارنة بدقة.
         استخدم رمزًا للطالب بدل اسمه الكامل حفاظًا على الخصوصية.
         """
     )
