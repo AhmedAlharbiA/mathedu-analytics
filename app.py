@@ -73,6 +73,94 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"],
 [data-testid="stDataFrame"] { border:1px solid #CBD5E1 !important; border-radius:12px; }
 [data-testid="stExpander"] { border:1px solid #D6DEE8 !important; border-radius:12px !important; background:#FFFFFF !important; }
 hr { border-color:#D6DEE8 !important; }
+
+/* Strong contrast for Streamlit's nested widgets and lower dashboard cards */
+:root, [data-testid="stApp"], [data-testid="stAppViewContainer"] {
+  --text-color:#142238 !important;
+  --secondary-text-color:#334155 !important;
+  --primary-color:#0B2A50 !important;
+  --background-color:#FFFFFF !important;
+  --secondary-background-color:#F1F5F9 !important;
+}
+[data-testid="stApp"] *, [data-testid="stSidebar"] * {
+  text-shadow:none !important;
+}
+[data-testid="stMarkdownContainer"] *,
+[data-testid="stWidgetLabel"] *,
+[data-testid="stMetric"] *,
+[data-testid="stAlert"] *,
+[data-testid="stExpander"] *,
+[data-testid="stTabs"] *,
+[data-testid="stRadio"] *,
+[data-testid="stCheckbox"] *,
+[data-testid="stSelectbox"] *,
+[data-testid="stMultiSelect"] *,
+[data-testid="stNumberInput"] *,
+[data-testid="stTextInput"] *,
+[data-testid="stTextArea"] *,
+[data-testid="stFileUploader"] *,
+[data-testid="stDownloadButton"] * {
+  opacity:1 !important;
+  color:#142238 !important;
+}
+[data-testid="stMetric"] {
+  background:#EAF0F6 !important;
+  border:1.5px solid #AEBBCB !important;
+  border-top:5px solid #B58B45 !important;
+  box-shadow:0 2px 8px rgba(8,29,58,.08) !important;
+}
+[data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * {
+  color:#26384D !important;
+  font-weight:800 !important;
+}
+[data-testid="stMetricValue"], [data-testid="stMetricValue"] * {
+  color:#081D3A !important;
+  font-weight:900 !important;
+}
+[data-testid="stAlert"] {
+  background:#F1F5F9 !important;
+}
+[data-testid="stExpander"] {
+  background:#FFFFFF !important;
+  border:1.5px solid #B8C4D2 !important;
+}
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] summary * {
+  color:#081D3A !important;
+  font-weight:800 !important;
+}
+[data-testid="stTabs"] button,
+[data-testid="stTabs"] button * {
+  color:#24364B !important;
+  font-weight:800 !important;
+}
+[data-testid="stTabs"] button[aria-selected="true"] {
+  color:#081D3A !important;
+  border-bottom:3px solid #B58B45 !important;
+}
+[data-testid="stDataFrame"] {
+  background:#FFFFFF !important;
+  border:1.5px solid #AEBBCB !important;
+}
+[data-testid="stTextInput"] input::placeholder,
+[data-testid="stTextArea"] textarea::placeholder {
+  color:#64748B !important;
+  opacity:1 !important;
+}
+[data-testid="stFileUploader"] section {
+  background:#F8FAFC !important;
+  border:2px dashed #94A3B8 !important;
+}
+[data-testid="stFileUploader"] small,
+[data-testid="stCaptionContainer"] * {
+  color:#475569 !important;
+  opacity:1 !important;
+}
+[data-testid="stApp"] [disabled],
+[data-testid="stSidebar"] [disabled] {
+  color:#64748B !important;
+  opacity:1 !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
