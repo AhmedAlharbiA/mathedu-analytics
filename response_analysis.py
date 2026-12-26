@@ -72,6 +72,7 @@ def validate_student_responses(frame: pd.DataFrame, blueprint: pd.DataFrame) -> 
 
 def analyze_question_responses(frame: pd.DataFrame, blueprint: pd.DataFrame, proficiency_threshold: float = 60) -> dict:
     """Summarize question, skill and student performance from question-level scores."""
+    blueprint = validate_question_blueprint(blueprint)
     records = validate_student_responses(frame, blueprint)
     records["percent"] = records["score"] / records["max_score"] * 100
     question_report = (
