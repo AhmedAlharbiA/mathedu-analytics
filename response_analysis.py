@@ -113,7 +113,7 @@ def analyze_question_responses(frame: pd.DataFrame, blueprint: pd.DataFrame, pro
              answered_questions=("question", "nunique"))
     )
     student_report["average_score"] = (student_report["weighted_score"] / student_report["total_weight"] * 100).round(2)
-    student_report["total_questions"] = int(len(questions))
+    student_report["total_questions"] = int(len(blueprint))
     student_report = student_report.drop(columns=["weighted_score", "total_weight"])
     student_report["status"] = student_report["average_score"].apply(
         lambda x: "متقن" if x >= proficiency_threshold else "يحتاج إلى متابعة"
