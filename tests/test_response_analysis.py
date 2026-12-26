@@ -45,3 +45,23 @@ def test_skill_analysis_and_student_report(blueprint):
     assert report["students_count"] == 2
     assert set(report["skills"]["skill"]) == {"الجمع", "الطرح", "القيمة المنزلية"}
     assert "average_score" in report["students"].columns
+
+
+
+def test_build_intervention_reports_creates_skill_and_individual_plans(blueprint):
+    from response_analysis import build_intervention_reports
+
+    frame = pd.DataFrame({
+        "رمز الطالب": ["ط001", "ط002"],
+        "س1": [0, 2],
+        "س2": [0, 1],
+        "س3": [0, 2],
+    })
+    report = analyze_question_responses(frame, blueprint, 80)
+    plans = build_intervention_reports(report, 80)
+
+    assert not plans["skills"].empty
+    assert not plans["individual"].empty
+    assert "المهارة المستهدفة" in plans["skills"].columns
+    assert "رمز الطالب" in plans["individual"].columns
+    assert set(plans["individual"]["رمز الطالب"]) == {"ط001"}
