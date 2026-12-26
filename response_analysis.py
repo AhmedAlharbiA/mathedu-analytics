@@ -91,26 +91,29 @@ def analyze_question_responses(frame: pd.DataFrame, blueprint: pd.DataFrame, pro
                                "percent": row["percent"], "weight": row["max_score"]})
     skill_data = pd.DataFrame(skill_rows)
     skill_report = (
-        skill_data.groupby("skill")
-        .apply(lambda g: pd.Series({
-            "average_score": round(float((g["percent"] * g["weight"]).sum() / g["weight"].sum()), 2),
-            "students_count": int(g["student"].nunique()),
-            "question_count": int(records.loc[records["skills"].str.contains(g.name, regex=False), "question"].nunique()),
-        }), include_groups=False)
-        .reset_index()
+        skill_data.assign(weighted_points=skill_data["percent"] * skill_data["weight"])
+        .groupby("skill", as_index=False)
+        .agg(weighted_points=("weighted_points", "sum"), total_weight=("weight", "sum"),
+             students_count=("student", "nunique"))
     )
+    skill_report["average_score"] = (skill_report["weighted_points"] / skill_report["total_weight"]).round(2)
+    skill_report["question_count"] = skill_report["skill"].map({
+        skill: sum(skill in [s.strip() for s in str(value).split("؛")] for value in questions["skills"])
+        for skill in skill_report["skill"]
+    })
+    skill_report = skill_report.drop(columns=["weighted_points", "total_weight"])
     skill_report["status"] = skill_report["average_score"].apply(
         lambda x: "متقنة" if x >= proficiency_threshold else "تحتاج إلى تحسين"
     )
     student_report = (
-        records.groupby("student")
-        .apply(lambda g: pd.Series({
-            "average_score": round(float(g["score"].sum() / g["max_score"].sum() * 100), 2),
-            "answered_questions": int(len(g)),
-            "total_questions": int(len(blueprint)),
-        }), include_groups=False)
-        .reset_index()
+        records.assign(weighted_score=records["score"], weight=records["max_score"])
+        .groupby("student", as_index=False)
+        .agg(weighted_score=("weighted_score", "sum"), total_weight=("weight", "sum"),
+             answered_questions=("question", "nunique"))
     )
+    student_report["average_score"] = (student_report["weighted_score"] / student_report["total_weight"] * 100).round(2)
+    student_report["total_questions"] = int(len(questions))
+    student_report = student_report.drop(columns=["weighted_score", "total_weight"])
     student_report["status"] = student_report["average_score"].apply(
         lambda x: "متقن" if x >= proficiency_threshold else "يحتاج إلى متابعة"
     )
