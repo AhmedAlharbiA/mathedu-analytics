@@ -98,7 +98,7 @@ def analyze_question_responses(frame: pd.DataFrame, blueprint: pd.DataFrame, pro
     )
     skill_report["average_score"] = (skill_report["weighted_points"] / skill_report["total_weight"]).round(2)
     skill_report["question_count"] = skill_report["skill"].map({
-        skill: sum(skill in [s.strip() for s in str(value).split("؛")] for value in questions["skills"])
+        skill: sum(skill in [s.strip() for s in str(value).split("؛")] for value in blueprint["skills"])
         for skill in skill_report["skill"]
     })
     skill_report = skill_report.drop(columns=["weighted_points", "total_weight"])
