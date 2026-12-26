@@ -7,7 +7,7 @@ import nor_import
 from curriculum_catalog import (CURRICULUM_VERSION, CURRICULUM_SOURCE, get_grades, get_grade_names, get_terms, get_units, build_curriculum_plan)
 from curriculum_sources import SOURCES, VERIFIED_CATALOG_COVERAGE, CURRICULUM_YEAR
 from assessment_builder import validate_question_blueprint, blueprint_summary, build_response_template
-from response_analysis import build_student_response_template, analyze_question_responses
+from response_analysis import build_student_response_template, analyze_question_responses, build_intervention_reports
 
 # Support both the current audited importer and older deployed revisions.
 if hasattr(nor_import, "parse_nor_paste_with_report"):
@@ -719,11 +719,32 @@ if source == "رصد إجابات الطلاب وتحليل المهارات":
             render_professional_table(report["questions"], score_columns=("average_score",))
             st.markdown("### أداء كل طالب")
             render_professional_table(report["students"], score_columns=("average_score",))
+
+            intervention_reports = build_intervention_reports(report, threshold)
+            st.markdown("### الخطط العلاجية الناتجة عن التحليل")
+            st.caption("تُبنى المقترحات من متوسط أداء المهارة لكل الفصل، ومن أداء كل طالب في كل مهارة. راجعها وعدّلها قبل التنفيذ.")
+            if intervention_reports["skills"].empty:
+                st.success("لا توجد مهارات دون حد الإتقان المحدد في النتائج المرصودة.")
+            else:
+                st.markdown("**الخطة العلاجية على مستوى المهارة**")
+                for plan_index, plan in intervention_reports["skills"].iterrows():
+                    render_plan_card(plan.to_dict(), int(plan_index) + 1)
+            if intervention_reports["individual"].empty:
+                st.info("لا توجد حالات فردية دون حد الإتقان في المهارات المرصودة.")
+            else:
+                st.markdown("**الخطط العلاجية الفردية حسب المهارة**")
+                for plan_index, plan in intervention_reports["individual"].iterrows():
+                    render_plan_card(plan.to_dict(), int(plan_index) + 1, individual=True)
+
             export = BytesIO()
             with pd.ExcelWriter(export, engine="openpyxl") as writer:
                 report["skills"].to_excel(writer, sheet_name="تحليل المهارات", index=False)
                 report["questions"].to_excel(writer, sheet_name="تحليل الأسئلة", index=False)
                 report["students"].to_excel(writer, sheet_name="أداء الطلاب", index=False)
+                if not intervention_reports["skills"].empty:
+                    intervention_reports["skills"].to_excel(writer, sheet_name="علاج المهارات", index=False)
+                if not intervention_reports["individual"].empty:
+                    intervention_reports["individual"].to_excel(writer, sheet_name="العلاج الفردي", index=False)
             export.seek(0)
             st.download_button(
                 "تنزيل تقرير التحليل الكامل · Excel", data=export.getvalue(),
