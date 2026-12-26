@@ -126,3 +126,58 @@ def analyze_question_responses(frame: pd.DataFrame, blueprint: pd.DataFrame, pro
         "students_count": int(records["student"].nunique()),
         "answered_records": int(len(records)),
     }
+
+
+
+def build_intervention_reports(report: dict, proficiency_threshold: float = 60) -> dict:
+    """Build class-level and student-skill intervention plans from analyzed responses."""
+    from treatment_plans import build_intervention_plan
+
+    skills = report.get("skills", pd.DataFrame()).copy()
+    if skills.empty:
+        skill_plans = pd.DataFrame()
+    else:
+        skill_plans = pd.DataFrame([
+            build_intervention_plan(row["skill"], row["average_score"], proficiency_threshold)
+            for _, row in skills.iterrows()
+            if float(row["average_score"]) < proficiency_threshold
+        ])
+
+    records = report.get("records", pd.DataFrame()).copy()
+    individual_rows = []
+    if not records.empty:
+        records["weighted_points"] = records["score"] / records["max_score"] * 100 * records["max_score"]
+        skill_records = []
+        for _, row in records.iterrows():
+            for skill in [item.strip() for item in str(row["skills"]).split("؛") if item.strip()]:
+                skill_records.append({
+                    "student": row["student"], "skill": skill,
+                    "weighted_points": row["weighted_points"],
+                    "weight": row["max_score"],
+                })
+        if skill_records:
+            by_student_skill = pd.DataFrame(skill_records).groupby(
+                ["student", "skill"], as_index=False
+            ).agg(weighted_points=("weighted_points", "sum"), weight=("weight", "sum"))
+            by_student_skill["average_score"] = (
+                by_student_skill["weighted_points"] / by_student_skill["weight"]
+            ).round(2)
+            for _, row in by_student_skill.iterrows():
+                if float(row["average_score"]) < proficiency_threshold:
+                    plan = build_intervention_plan(
+                        row["skill"], row["average_score"], proficiency_threshold,
+                        student=row["student"],
+                    )
+                    plan["عدد الأسئلة المرصودة"] = int(
+                        records[
+                            (records["student"] == row["student"])
+                            & records["skills"].map(
+                                lambda value: row["skill"] in [
+                                    item.strip() for item in str(value).split("؛") if item.strip()
+                                ]
+                            )
+                        ]["question"].nunique()
+                    )
+                    individual_rows.append(plan)
+    individual_plans = pd.DataFrame(individual_rows)
+    return {"skills": skill_plans, "individual": individual_plans}
