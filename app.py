@@ -7,6 +7,7 @@ import nor_import
 from curriculum_catalog import (CURRICULUM_VERSION, CURRICULUM_SOURCE, get_grades, get_grade_names, get_terms, get_units, build_curriculum_plan)
 from curriculum_sources import SOURCES, VERIFIED_CATALOG_COVERAGE, CURRICULUM_YEAR
 from assessment_builder import validate_question_blueprint, blueprint_summary, build_response_template
+from response_analysis import build_student_response_template, analyze_question_responses
 
 # Support both the current audited importer and older deployed revisions.
 if hasattr(nor_import, "parse_nor_paste_with_report"):
@@ -558,7 +559,7 @@ st.caption("المنصة أداة مساندة لاتخاذ القرار الت�
 with st.sidebar:
     st.header("١. إعداد التحليل")
     threshold = st.slider("درجة الإتقان المطلوبة", min_value=1, max_value=100, value=60, help="أي طالب أو مهارة تقل نتيجته عن هذه الدرجة سيظهر ضمن أولويات المتابعة.")
-    source = st.radio("اختر مسار العمل", ["نسخ ولصق من نور", "رفع Excel أو CSV للتحليل", "بيانات تجريبية للتجربة", "إعداد نموذج اختبار وربط الأسئلة بالمهارات", "إنشاء خطة علاجية من المنهج"], help="حلل نتائج نور، أو صمم نموذج اختبار مرتبطًا بالمهارات، أو أنشئ خطة علاجية من المنهج.")
+    source = st.radio("اختر مسار العمل", ["نسخ ولصق من نور", "رفع Excel أو CSV للتحليل", "بيانات تجريبية للتجربة", "إعداد نموذج اختبار وربط الأسئلة بالمهارات", "رصد إجابات الطلاب وتحليل المهارات", "إنشاء خطة علاجية من المنهج"], help="حلل نتائج نور، أو صمم نموذج اختبار مرتبطًا بالمهارات، أو أنشئ خطة علاجية من المنهج.")
     st.divider()
     st.subheader("٢. بيانات التقرير")
     school_name = st.text_input("اسم المدرسة (اختياري)", placeholder="مثال: مدرسة ...")
@@ -652,6 +653,85 @@ if source == "إعداد نموذج اختبار وربط الأسئلة بال�
             st.caption("القالب فارغ ولا يحتوي على أسماء أو درجات طلاب. في المرحلة التالية سنبني طريقة إدخال نتائج كل سؤال وتحليلها، مع مراعاة الخصوصية.")
         except ValueError as error:
             st.error(f"تعذر عرض خريطة الاختبار المحفوظة: {error}")
+
+if source == "رصد إجابات الطلاب وتحليل المهارات":
+    render_section_intro(
+        "QUESTION-LEVEL ANALYSIS · المرحلة الثانية",
+        "رصد إجابات الطلاب وتحليل المهارات",
+        "استورد خريطة الاختبار التي أعددتها، ثم أدخل درجة كل طالب في كل سؤال. ستحول المنصة النتائج إلى تحليل على مستوى السؤال والمهارة والطالب."
+    )
+    st.info("هذا المسار مخصص للمعلم بعد أداء الطلاب للاختبار المعتمد. لا يؤدي الطلاب الاختبار داخل المنصة، ولا تُرسل البيانات إلى مستودع GitHub.")
+    saved_blueprint = st.session_state.get("assessment_blueprint")
+    if saved_blueprint is None:
+        st.warning("ابدأ أولًا من «إعداد نموذج اختبار وربط الأسئلة بالمهارات»، ثم احفظ خريطة الأسئلة والمهارات.")
+    else:
+        blueprint = validate_question_blueprint(saved_blueprint)
+        st.success(f"الخريطة المحفوظة: {st.session_state.get('assessment_blueprint_name', 'اختبار رياضيات')} · {len(blueprint)} أسئلة · {blueprint['max_score'].sum():g} درجة")
+        template = build_student_response_template(blueprint)
+        st.download_button(
+            "تنزيل قالب رصد الطلاب · Excel/CSV",
+            data=template.to_csv(index=False).encode("utf-8-sig"),
+            file_name="قالب_رصد_إجابات_الطلاب.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
+        st.caption("اكتب رمزًا غير كاشف لهوية الطالب في العمود الأول، ثم أدخل الدرجة المحصلة لكل سؤال. اترك الخانة فارغة إذا لم تتوفر إجابة أو رصد للسؤال.")
+        entry_tab, upload_tab = st.tabs(["إدخال مباشر أو لصق من Excel", "رفع ملف Excel أو CSV"])
+        response_frame = None
+        with entry_tab:
+            edited_responses = st.data_editor(
+                template, num_rows="dynamic", use_container_width=True, hide_index=True,
+                key="question_response_editor",
+                column_config={"رمز الطالب": st.column_config.TextColumn("رمز الطالب", required=True)},
+            )
+            if st.button("تحليل الإجابات المدخلة", type="primary", key="analyze_direct_responses"):
+                response_frame = edited_responses.copy()
+        with upload_tab:
+            response_file = st.file_uploader(
+                "ارفع ملف الرصد بعد تعبئته", type=["csv", "xlsx"], key="question_response_upload"
+            )
+            if response_file is not None:
+                try:
+                    uploaded_responses = read_assessment(response_file)
+                    st.dataframe(uploaded_responses.head(8), use_container_width=True, hide_index=True)
+                    if st.button("تحليل الملف المرفوع", type="primary", key="analyze_uploaded_responses"):
+                        response_frame = uploaded_responses.copy()
+                except Exception as error:
+                    st.error(f"تعذر قراءة الملف: {error}")
+        if response_frame is not None:
+            try:
+                report = analyze_question_responses(response_frame, blueprint, proficiency_threshold=threshold)
+                st.session_state["question_response_report"] = report
+            except ValueError as error:
+                st.error(str(error))
+        report = st.session_state.get("question_response_report")
+        if report is not None:
+            st.divider()
+            st.markdown("### ملخص التحليل التشخيصي")
+            m1, m2, m3 = st.columns(3)
+            m1.metric("عدد الطلاب", report["students_count"])
+            m2.metric("السجلات المرصودة", report["answered_records"])
+            m3.metric("متوسط أداء الطلاب", f"{report['students']['average_score'].mean():.1f}%")
+            st.markdown("### تحليل المهارات")
+            st.caption("إذا ارتبط السؤال بأكثر من مهارة، تُحتسب نسبة أداء السؤال لكل مهارة مرتبطة به؛ لذلك تظل نتيجة المهارة تقديرًا مشتركًا وليست تشخيصًا فرعيًا دقيقًا.")
+            render_professional_table(report["skills"], score_columns=("average_score",))
+            st.markdown("### تحليل الأسئلة")
+            render_professional_table(report["questions"], score_columns=("average_score",))
+            st.markdown("### أداء كل طالب")
+            render_professional_table(report["students"], score_columns=("average_score",))
+            export = BytesIO()
+            with pd.ExcelWriter(export, engine="openpyxl") as writer:
+                report["skills"].to_excel(writer, sheet_name="تحليل المهارات", index=False)
+                report["questions"].to_excel(writer, sheet_name="تحليل الأسئلة", index=False)
+                report["students"].to_excel(writer, sheet_name="أداء الطلاب", index=False)
+            export.seek(0)
+            st.download_button(
+                "تنزيل تقرير التحليل الكامل · Excel", data=export.getvalue(),
+                file_name="تقرير_تحليل_الأسئلة_والمهارات.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+            )
+            st.caption("تنبيه: التحليل يعتمد على الدرجات التي يرصدها المعلم، ولا يستنتج سبب الخطأ وحده. الأسئلة متعددة المهارات تعطي مؤشرًا مشتركًا، والأدق تصميمها إلى فقرات فرعية عند الحاجة.")
 
 if source == "إنشاء خطة علاجية من المنهج":
     st.markdown("## مكتبة المنهج والخطط العلاجية")
