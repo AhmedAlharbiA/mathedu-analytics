@@ -385,6 +385,149 @@ def build_pdf_report(summary, skills, students, treatment, individual, compariso
 
 
 
+
+def build_question_analysis_one_page_pdf(report, intervention_reports, threshold, assessment_name):
+    """Create a concise, print-ready one-page diagnostic report for question-level analysis."""
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_RIGHT, TA_CENTER
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
+    from datetime import datetime
+
+    font_name = load_arabic_pdf_font()
+    output = BytesIO()
+    page_width, page_height = landscape(A4)
+    navy = colors.HexColor("#23415F")
+    teal = colors.HexColor("#2F7C78")
+    pale = colors.HexColor("#F1F5F8")
+    line = colors.HexColor("#DCE3EB")
+    ink = colors.HexColor("#263445")
+    muted = colors.HexColor("#64748B")
+
+    doc = SimpleDocTemplate(
+        output, pagesize=landscape(A4), rightMargin=10*mm, leftMargin=10*mm,
+        topMargin=8*mm, bottomMargin=8*mm, title="التقرير التشخيصي المختصر",
+        author="منصة تحليل نتائج الرياضيات",
+    )
+    base = getSampleStyleSheet()
+    styles = {
+        "title": ParagraphStyle("OnePageTitle", parent=base["Title"], fontName=font_name,
+            fontSize=18, leading=22, alignment=TA_CENTER, textColor=navy, spaceAfter=2),
+        "sub": ParagraphStyle("OnePageSub", parent=base["Normal"], fontName=font_name,
+            fontSize=8.5, leading=11, alignment=TA_CENTER, textColor=muted, spaceAfter=5),
+        "head": ParagraphStyle("OnePageHead", parent=base["Heading2"], fontName=font_name,
+            fontSize=10, leading=12, alignment=TA_RIGHT, textColor=navy, spaceBefore=4, spaceAfter=3),
+        "cell": ParagraphStyle("OnePageCell", parent=base["Normal"], fontName=font_name,
+            fontSize=7.7, leading=9.5, alignment=TA_RIGHT, textColor=ink),
+        "small": ParagraphStyle("OnePageSmall", parent=base["Normal"], fontName=font_name,
+            fontSize=7, leading=8.5, alignment=TA_RIGHT, textColor=muted),
+        "white": ParagraphStyle("OnePageWhite", parent=base["Normal"], fontName=font_name,
+            fontSize=7.5, leading=9, alignment=TA_RIGHT, textColor=colors.white),
+    }
+
+    def para(value, style="cell"):
+        return Paragraph(_pdf_rtl(value), styles[style])
+
+    def make_table(rows, widths, header=True):
+        table = Table(rows, colWidths=widths, repeatRows=1 if header else 0, hAlign="RIGHT")
+        commands = [
+            ("GRID", (0, 0), (-1, -1), 0.35, line),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ("TOPPADDING", (0, 0), (-1, -1), 3),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ]
+        if header:
+            commands += [("BACKGROUND", (0, 0), (-1, 0), navy),
+                         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white)]
+        if len(rows) > 1:
+            commands.append(("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, pale]))
+        table.setStyle(TableStyle(commands))
+        return table
+
+    skills = report.get("skills", pd.DataFrame()).copy()
+    students = report.get("students", pd.DataFrame()).copy()
+    questions = report.get("questions", pd.DataFrame()).copy()
+    plans = intervention_reports.get("skills", pd.DataFrame()).copy()
+    individual = intervention_reports.get("individual", pd.DataFrame()).copy()
+    average = float(students["average_score"].mean()) if not students.empty else 0.0
+    mastered = int((skills["average_score"] >= threshold).sum()) if not skills.empty else 0
+    needs_support = int((skills["average_score"] < threshold).sum()) if not skills.empty else 0
+    today = datetime.now().strftime("%Y-%m-%d")
+
+    story = [
+        para("التقرير التشخيصي المختصر لنتائج الرياضيات", "title"),
+        para(f"{assessment_name or 'اختبار رياضيات'}  |  تاريخ التقرير: {today}  |  حد الإتقان المعتمد: {threshold}%", "sub"),
+    ]
+    meta = [[para("عدد الطلاب"), para(str(report.get("students_count", 0))),
+             para("عدد الأسئلة"), para(str(len(questions))),
+             para("متوسط الأداء"), para(f"{average:.1f}%"),
+             para("السجلات المرصودة"), para(str(report.get("answered_records", 0)))]]
+    meta_table = Table(meta, colWidths=[22*mm, 17*mm, 22*mm, 17*mm, 22*mm, 17*mm, 27*mm, 20*mm])
+    meta_table.setStyle(TableStyle([
+        ("BACKGROUND", (0,0), (-1,-1), pale), ("GRID",(0,0),(-1,-1),0.4,line),
+        ("FONTNAME",(0,0),(-1,-1),font_name), ("FONTSIZE",(0,0),(-1,-1),8),
+        ("ALIGN",(0,0),(-1,-1),"CENTER"), ("VALIGN",(0,0),(-1,-1),"MIDDLE"),
+        ("TOPPADDING",(0,0),(-1,-1),5), ("BOTTOMPADDING",(0,0),(-1,-1),5),
+    ]))
+    story += [meta_table, para("أولًا: مستوى إتقان المهارات", "head")]
+
+    skill_rows = [[para("المهارة","white"), para("متوسط الأداء","white"),
+                   para("عدد الأسئلة","white"), para("الحالة","white")]]
+    for _, row in skills.head(8).iterrows():
+        status = "متقنة" if float(row["average_score"]) >= threshold else "تحتاج إلى دعم"
+        skill_rows.append([para(row["skill"]), para(f'{float(row["average_score"]):.1f}%'),
+                           para(str(row.get("question_count", "—"))), para(status)])
+    if len(skill_rows) == 1:
+        skill_rows.append([para("لا توجد بيانات"), para("—"), para("—"), para("—")])
+    story.append(make_table(skill_rows, [65*mm, 35*mm, 35*mm, 45*mm]))
+
+    story.append(para("ثانيًا: أولويات التدخل العلاجي", "head"))
+    if plans.empty:
+        story.append(para("لا توجد مهارات دون حد الإتقان؛ يوصى بأنشطة إثرائية ومتابعة دورية.", "cell"))
+    else:
+        plan_rows = [[para("المهارة","white"), para("الدرجة الحالية","white"),
+                      para("الإجراء العلاجي المقترح","white"), para("المدة","white")]]
+        for _, row in plans.head(6).iterrows():
+            action = row.get("النشاط المقترح", row.get("الإجراء التعليمي", "تدريب متدرج مع تغذية راجعة"))
+            duration = row.get("المدة", "أسبوع")
+            plan_rows.append([para(row.get("المهارة المستهدفة", "—")),
+                              para(f'{float(row.get("الدرجة الحالية", 0)):.1f}%'),
+                              para(str(action)), para(str(duration))])
+        story.append(make_table(plan_rows, [38*mm, 27*mm, 125*mm, 30*mm]))
+
+    story.append(para("ثالثًا: متابعة الطلاب", "head"))
+    student_rows = [[para("رمز الطالب","white"), para("متوسط الأداء","white"), para("الحالة","white")]]
+    for _, row in students.head(8).iterrows():
+        student_rows.append([para(row["student"]), para(f'{float(row["average_score"]):.1f}%'),
+                             para(row.get("status", "—"))])
+    if len(student_rows) == 1:
+        student_rows.append([para("لا توجد بيانات"), para("—"), para("—")])
+    story.append(make_table(student_rows, [70*mm, 45*mm, 55*mm]))
+
+    individual_count = len(individual)
+    story += [
+        Spacer(1, 3),
+        para(f"ملخص القرار: {needs_support} مهارة تحتاج إلى دعم، و{mastered} مهارة متقنة، و{individual_count} حالة علاج فردي مرصودة.", "small"),
+        para("ملاحظة تربوية: النتائج مؤشرات مبنية على درجات الأسئلة، ولا تحدد سبب الخطأ وحدها. راجع إجابات الطلاب قبل اعتماد التدخل.", "small"),
+    ]
+
+    def footer(canvas, document):
+        canvas.saveState()
+        canvas.setStrokeColor(line)
+        canvas.line(10*mm, 6*mm, page_width-10*mm, 6*mm)
+        canvas.setFont(font_name, 6.5)
+        canvas.setFillColor(muted)
+        canvas.drawCentredString(page_width/2, 3.5*mm, _pdf_rtl("منصة تحليل نتائج الرياضيات · تقرير مختصر للاستخدام التعليمي"))
+        canvas.restoreState()
+
+    doc.build(story, onFirstPage=footer)
+    output.seek(0)
+    return output.getvalue()
+
 def translate_skill_name(value):
     """Translate common English mathematics skill labels for teacher-facing reports."""
     raw = str(value).strip()
@@ -707,34 +850,56 @@ if source == "رصد إجابات الطلاب وتحليل المهارات":
         report = st.session_state.get("question_response_report")
         if report is not None:
             st.divider()
-            st.markdown("### ملخص التحليل التشخيصي")
-            m1, m2, m3 = st.columns(3)
-            m1.metric("عدد الطلاب", report["students_count"])
-            m2.metric("السجلات المرصودة", report["answered_records"])
-            m3.metric("متوسط أداء الطلاب", f"{report['students']['average_score'].mean():.1f}%")
-            st.markdown("### تحليل المهارات")
-            st.caption("إذا ارتبط السؤال بأكثر من مهارة، تُحتسب نسبة أداء السؤال لكل مهارة مرتبطة به؛ لذلك تظل نتيجة المهارة تقديرًا مشتركًا وليست تشخيصًا فرعيًا دقيقًا.")
-            render_professional_table(report["skills"], score_columns=("average_score",))
-            st.markdown("### تحليل الأسئلة")
-            render_professional_table(report["questions"], score_columns=("average_score",))
-            st.markdown("### أداء كل طالب")
-            render_professional_table(report["students"], score_columns=("average_score",))
-
             intervention_reports = build_intervention_reports(report, threshold)
-            st.markdown("### الخطط العلاجية الناتجة عن التحليل")
-            st.caption("تُبنى المقترحات من متوسط أداء المهارة لكل الفصل، ومن أداء كل طالب في كل مهارة. راجعها وعدّلها قبل التنفيذ.")
-            if intervention_reports["skills"].empty:
-                st.success("لا توجد مهارات دون حد الإتقان المحدد في النتائج المرصودة.")
-            else:
-                st.markdown("**الخطة العلاجية على مستوى المهارة**")
-                for plan_index, plan in intervention_reports["skills"].iterrows():
-                    render_plan_card(plan.to_dict(), int(plan_index) + 1)
-            if intervention_reports["individual"].empty:
-                st.info("لا توجد حالات فردية دون حد الإتقان في المهارات المرصودة.")
-            else:
-                st.markdown("**الخطط العلاجية الفردية حسب المهارة**")
-                for plan_index, plan in intervention_reports["individual"].iterrows():
-                    render_plan_card(plan.to_dict(), int(plan_index) + 1, individual=True)
+            average_performance = report["students"]["average_score"].mean()
+            st.markdown("### ملخص النتائج")
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("عدد الطلاب", report["students_count"])
+            m2.metric("عدد الأسئلة", len(report["questions"]))
+            m3.metric("متوسط الأداء", f"{average_performance:.1f}%")
+            m4.metric("مهارات تحتاج دعمًا", int((report["skills"]["average_score"] < threshold).sum()))
+
+            try:
+                one_page_pdf = build_question_analysis_one_page_pdf(
+                    report, intervention_reports, threshold,
+                    st.session_state.get("assessment_blueprint_name", "اختبار رياضيات"),
+                )
+                st.download_button(
+                    "تحميل التقرير التشخيصي المختصر · PDF صفحة واحدة",
+                    data=one_page_pdf,
+                    file_name="التقرير_التشخيصي_المختصر.pdf",
+                    mime="application/pdf",
+                    type="primary",
+                    use_container_width=True,
+                )
+            except Exception as pdf_error:
+                st.error("تعذر إنشاء التقرير المختصر PDF. يمكنك تنزيل ملف Excel التفصيلي أدناه.")
+                st.caption(f"تفاصيل فنية: {type(pdf_error).__name__}")
+
+            with st.expander("تفاصيل تحليل المهارات والأسئلة", expanded=False):
+                st.caption("إذا ارتبط السؤال بأكثر من مهارة، تُحتسب نسبة أداء السؤال لكل مهارة مرتبطة به؛ لذلك تظل نتيجة المهارة تقديرًا مشتركًا وليست تشخيصًا فرعيًا دقيقًا.")
+                st.markdown("**تحليل المهارات**")
+                render_professional_table(report["skills"], score_columns=("average_score",))
+                st.markdown("**تحليل الأسئلة**")
+                render_professional_table(report["questions"], score_columns=("average_score",))
+
+            with st.expander("تفاصيل أداء الطلاب", expanded=False):
+                render_professional_table(report["students"], score_columns=("average_score",))
+
+            with st.expander("الخطط العلاجية المقترحة", expanded=False):
+                st.caption("راجع المقترحات وعدّلها وفق إجابات الطلاب الفعلية قبل التنفيذ.")
+                if intervention_reports["skills"].empty:
+                    st.success("لا توجد مهارات دون حد الإتقان المحدد في النتائج المرصودة.")
+                else:
+                    st.markdown("**الخطة العلاجية على مستوى المهارة**")
+                    for plan_index, plan in intervention_reports["skills"].iterrows():
+                        render_plan_card(plan.to_dict(), int(plan_index) + 1)
+                if intervention_reports["individual"].empty:
+                    st.info("لا توجد حالات فردية دون حد الإتقان في المهارات المرصودة.")
+                else:
+                    st.markdown("**الخطط العلاجية الفردية حسب المهارة**")
+                    for plan_index, plan in intervention_reports["individual"].iterrows():
+                        render_plan_card(plan.to_dict(), int(plan_index) + 1, individual=True)
 
             export = BytesIO()
             with pd.ExcelWriter(export, engine="openpyxl") as writer:
