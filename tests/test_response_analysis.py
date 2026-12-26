@@ -27,6 +27,12 @@ def test_validate_responses_returns_long_records(blueprint):
     assert set(result["student"]) == {"ط001", "ط002"}
 
 
+def test_rejects_blank_response_and_requires_zero_for_unanswered(blueprint):
+    frame = pd.DataFrame({"رمز الطالب": ["ط001"], "س1": [2], "س2": [None], "س3": [2]})
+    with pytest.raises(ValueError, match="أدخل 0"):
+        validate_student_responses(frame, blueprint)
+
+
 def test_rejects_scores_above_question_max(blueprint):
     frame = pd.DataFrame({"رمز الطالب": ["ط001"], "س1": [3], "س2": [1], "س3": [2]})
     with pytest.raises(ValueError, match="بين 0"):
