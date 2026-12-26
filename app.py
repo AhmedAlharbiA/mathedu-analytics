@@ -4,7 +4,9 @@ import plotly.express as px
 from io import BytesIO
 from treatment_plans import build_intervention_plan
 import nor_import
-from curriculum_catalog import (CURRICULUM_VERSION, CURRICULUM_SOURCE, get_grades, get_grade_names, get_terms, get_units, build_curriculum_plan)\nfrom curriculum_sources import SOURCES, VERIFIED_CATALOG_COVERAGE, CURRICULUM_YEAR
+from curriculum_catalog import (CURRICULUM_VERSION, CURRICULUM_SOURCE, get_grades, get_grade_names, get_terms, get_units, build_curriculum_plan)
+from curriculum_sources import SOURCES, VERIFIED_CATALOG_COVERAGE, CURRICULUM_YEAR
+from assessment_builder import validate_question_blueprint, blueprint_summary, build_response_template
 
 # Support both the current audited importer and older deployed revisions.
 if hasattr(nor_import, "parse_nor_paste_with_report"):
@@ -556,7 +558,7 @@ st.caption("المنصة أداة مساندة لاتخاذ القرار الت�
 with st.sidebar:
     st.header("١. إعداد التحليل")
     threshold = st.slider("درجة الإتقان المطلوبة", min_value=1, max_value=100, value=60, help="أي طالب أو مهارة تقل نتيجته عن هذه الدرجة سيظهر ضمن أولويات المتابعة.")
-    source = st.radio("اختر مسار العمل", ["نسخ ولصق من نور", "رفع Excel أو CSV للتحليل", "بيانات تجريبية للتجربة", "إنشاء خطة علاجية من المنهج"], help="حلل نتائج نور أو أنشئ خطة مباشرة من موضوعات المنهج.")
+    source = st.radio("اختر مسار العمل", ["نسخ ولصق من نور", "رفع Excel أو CSV للتحليل", "بيانات تجريبية للتجربة", "إعداد نموذج اختبار وربط الأسئلة بالمهارات", "إنشاء خطة علاجية من المنهج"], help="حلل نتائج نور، أو صمم نموذج اختبار مرتبطًا بالمهارات، أو أنشئ خطة علاجية من المنهج.")
     st.divider()
     st.subheader("٢. بيانات التقرير")
     school_name = st.text_input("اسم المدرسة (اختياري)", placeholder="مثال: مدرسة ...")
@@ -564,6 +566,93 @@ with st.sidebar:
     class_name = st.text_input("الصف والفصل (اختياري)", placeholder="مثال: الثالث الابتدائي - أ")
 
 data = None
+if source == "إعداد نموذج اختبار وربط الأسئلة بالمهارات":
+    render_section_intro(
+        "ASSESSMENT DESIGN · المرحلة الأولى",
+        "إعداد نموذج الاختبار وربط الأسئلة بالمهارات",
+        "عرّف أسئلة الاختبار وحدد المهارة أو المهارات التي يقيسها كل سؤال. هذه المرحلة تجهز خريطة الاختبار فقط؛ لن تُجمع إجابات الطلاب هنا."
+    )
+    st.info("استخدم رموزًا داخلية عند الحاجة، ولا تضع أسماء الطلاب أو درجاتهم في نموذج التصميم. لا تُرفع بيانات طلاب إلى مستودع GitHub.")
+    assessment_name = st.text_input("اسم الاختبار", value="الاختبار الشهري الأول", key="blueprint_assessment_name")
+    question_count = st.number_input(
+        "عدد أسئلة الاختبار", min_value=1, max_value=60, value=10, step=1,
+        help="يمكنك زيادة العدد أو تقليله، ثم تعبئة بيانات كل سؤال."
+    )
+    st.markdown("### خريطة الأسئلة")
+    st.caption("اكتب رقم السؤال أو وصفًا مختصرًا له، وحدد درجته العظمى، ثم اربطه بمهارة واحدة أو أكثر. افصل المهارات بالفاصلة العربية (،) أو الفاصلة المنقوطة (؛).")
+    question_rows = []
+    for question_index in range(int(question_count)):
+        with st.container(border=True):
+            st.markdown(f"**السؤال {question_index + 1}**")
+            q1, q2 = st.columns([1, 3])
+            with q1:
+                question_label = st.text_input(
+                    "رقم / وصف السؤال", value=f"السؤال {question_index + 1}",
+                    key=f"blueprint_question_label_{question_index}"
+                )
+                max_points = st.number_input(
+                    "الدرجة العظمى", min_value=0.0, value=1.0, step=0.5,
+                    key=f"blueprint_question_score_{question_index}"
+                )
+            with q2:
+                skill_tags = st.text_input(
+                    "المهارات التي يقيسها السؤال",
+                    placeholder="مثال: الجمع؛ القيمة المنزلية",
+                    key=f"blueprint_question_skills_{question_index}"
+                )
+            question_rows.append({
+                "السؤال": question_label,
+                "الدرجة العظمى": max_points,
+                "المهارات": skill_tags,
+            })
+
+    if st.button("حفظ خريطة الاختبار ومعاينتها", type="primary", use_container_width=True):
+        try:
+            blueprint = validate_question_blueprint(pd.DataFrame(question_rows))
+            st.session_state["assessment_blueprint"] = blueprint
+            st.session_state["assessment_blueprint_name"] = assessment_name.strip() or "اختبار رياضيات"
+        except ValueError as error:
+            st.session_state.pop("assessment_blueprint", None)
+            st.session_state.pop("assessment_blueprint_name", None)
+            st.error(str(error))
+
+    saved_blueprint = st.session_state.get("assessment_blueprint")
+    if saved_blueprint is not None:
+        try:
+            blueprint = validate_question_blueprint(saved_blueprint)
+            details = blueprint_summary(blueprint)
+            st.divider()
+            st.markdown(f"### معاينة: {st.session_state.get('assessment_blueprint_name', 'اختبار رياضيات')}")
+            k1, k2, k3 = st.columns(3)
+            k1.metric("عدد الأسئلة", details["question_count"])
+            k2.metric("الدرجة الكلية", f"{details['total_score']:g}")
+            k3.metric("المهارات المستهدفة", details["skill_count"])
+            st.dataframe(blueprint.rename(columns={
+                "question": "السؤال", "max_score": "الدرجة العظمى", "skills": "المهارات"
+            }), use_container_width=True, hide_index=True)
+            st.markdown("**المهارات التي يغطيها الاختبار**")
+            st.write(" · ".join(details["skills"]))
+            st.download_button(
+                "تنزيل خريطة الاختبار · Excel",
+                data=blueprint.rename(columns={
+                    "question": "السؤال", "max_score": "الدرجة العظمى", "skills": "المهارات"
+                }).to_csv(index=False).encode("utf-8-sig"),
+                file_name="خريطة_الاختبار_والأسئلة.csv",
+                mime="text/csv",
+                use_container_width=True,
+            )
+            response_template = build_response_template(blueprint)
+            st.download_button(
+                "تنزيل قالب رصد الإجابات الفارغ",
+                data=response_template.to_csv(index=False).encode("utf-8-sig"),
+                file_name="قالب_رصد_إجابات_الاختبار.csv",
+                mime="text/csv",
+                use_container_width=True,
+            )
+            st.caption("القالب فارغ ولا يحتوي على أسماء أو درجات طلاب. في المرحلة التالية سنبني طريقة إدخال نتائج كل سؤال وتحليلها، مع مراعاة الخصوصية.")
+        except ValueError as error:
+            st.error(f"تعذر عرض خريطة الاختبار المحفوظة: {error}")
+
 if source == "إنشاء خطة علاجية من المنهج":
     st.markdown("## مكتبة المنهج والخطط العلاجية")
     st.markdown("اختر نطاق المنهج والاختبار، ثم حدد الموضوعات التي تريد تحسينها.")
