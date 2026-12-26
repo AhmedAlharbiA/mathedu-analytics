@@ -49,7 +49,10 @@ def validate_student_responses(frame: pd.DataFrame, blueprint: pd.DataFrame) -> 
         for _, q in questions.iterrows():
             raw = row[q["question"]]
             if pd.isna(raw) or str(raw).strip() == "":
-                continue
+                raise ValueError(
+                    f"خانة {q['question']} للطالب {row['student']} فارغة. "
+                    "أدخل 0 إذا لم يجب الطالب، أو أكمل الدرجة قبل التحليل."
+                )
             numeric = pd.to_numeric(_normalize_digits(raw), errors="coerce")
             if pd.isna(numeric):
                 raise ValueError(f"درجة غير رقمية للطالب {row['student']} في {q['question']}.")
